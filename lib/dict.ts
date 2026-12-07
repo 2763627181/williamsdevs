@@ -1,0 +1,157 @@
+export type Lang = "es" | "en";
+
+export const WHATSAPP = "18498620269";
+export const WHATSAPP_LABEL = "+1 (849) 862-0269";
+
+const es = {
+  nav: { services: "Servicios", agents: "Agentes IA", flows: "Automatizaciones", demos: "Demos", contact: "Contacto", cta: "Escríbenos" },
+  hero: {
+    title1: "Tecnología que hace crecer",
+    rotate: ["tu barbería", "tu salón", "tus préstamos", "tu tienda", "tu negocio"],
+    sub: "Páginas web, sistemas a la medida y agentes de inteligencia artificial que atienden a tus clientes mientras tú trabajas. Hechos en RD para negocios de RD, Estados Unidos y España.",
+    primary: "Escríbenos por WhatsApp",
+    secondary: "Ver un sistema funcionando",
+    bit: ["¡Hola! Soy Bit", "Respondo a las 3 AM", "Agendo tus citas", "Cobro por ti"],
+  },
+  services: {
+    title: "Lo que construimos",
+    sub: "Cada negocio funciona distinto. Por eso no vendemos plantillas: hacemos el sistema que tu negocio necesita.",
+    items: [
+      ["web", "Páginas web", "Rápidas, bonitas y con tu WhatsApp a un toque. Con pedidos en línea y reservas si los necesitas."],
+      ["barber", "Barberías", "Citas en línea, recordatorios automáticos y tarjeta de sellos con QR para que tus clientes vuelvan."],
+      ["salon", "Salones de belleza", "La agenda de todas tus estilistas en una pantalla, con confirmación automática de cada cita."],
+      ["loan", "Préstamos", "Cuotas e intereses calculados solos, alerta de atrasos y recordatorios de pago por WhatsApp."],
+      ["ai", "Agentes de IA", "Contestan en WhatsApp e Instagram de día y de noche, agendan y te pasan lo importante."],
+      ["invoice", "Facturación e-CF", "Emite tus comprobantes electrónicos sin complicarte y mira tus ventas en vivo."],
+    ],
+  },
+  agent: {
+    title: "Un empleado que contesta a las 3 de la mañana",
+    sub: "Tu agente aprende tus precios, horarios y servicios. Responde al instante, agenda citas y cuando algo es importante te lo pasa a ti.",
+    points: ["Responde en segundos, de día y de noche", "Agenda citas y toma pedidos", "Te avisa de ventas grandes y quejas", "Habla español e inglés"],
+    chat: [
+      ["in", "Hola, ¿cuánto cuesta el corte?"],
+      ["out", "¡Hola! El corte es RD$ 500 y abrimos de 9 AM a 7 PM. ¿Te reservo un turno?"],
+      ["in", "Sí, mañana a las 10"],
+      ["out", "Listo ✅ Te reservé mañana a las 10:00 AM. Te mando un recordatorio antes."],
+      ["in", "Quiero 50 unidades para mi empresa"],
+      ["out", "¡Excelente! Le paso tu pedido al dueño ahora mismo 🔔"],
+    ],
+    alert: "Venta grande: pedido de 50 unidades",
+    online: "en línea", typing: "escribiendo...", business: "Tu negocio", agent: "Agente IA",
+  },
+  flow: {
+    title: "Así trabaja una automatización por dentro",
+    sub: "Este es un flujo real de cómo atendemos un mensaje de WhatsApp. Cada paso se ejecuta solo, en segundos.",
+    run: "Ejecutar flujo", running: "Ejecutando…", done: "Listo en 2.4 s",
+    nodes: {
+      trigger: ["Nuevo mensaje", "WhatsApp"],
+      agent: ["Agente IA", "Entiende y responde"],
+      model: ["Modelo", "IA"], memory: ["Memoria", "Historial"], tools: ["Herramientas", "Agenda · Precios"],
+      check: ["¿Venta grande?", "Si pasa de RD$ 20,000"],
+      save: ["Guardar cliente", "Base de datos"],
+      owner: ["Avisar al dueño", "Notificación"],
+      reply: ["Responder", "WhatsApp"],
+    },
+    yes: "sí", no: "no", item: "1 mensaje",
+  },
+  stack: {
+    title: "Cómo lo construimos",
+    sub: "Las mismas herramientas que usan las startups más rápidas del mundo, aplicadas a tu negocio.",
+    items: [["Next.js", "Webs que cargan en menos de un segundo y aparecen en Google."], ["Vercel", "Tu sistema publicado en todo el mundo en segundos."], ["IA", "Agentes que entienden a tus clientes como una persona."]],
+    deploy: ["Construyendo…", "Subiendo a la nube…", "Tu sistema está en vivo 🚀"],
+  },
+  demos: { title: "Míralos funcionando", sub: "Toca cada sistema para verlo en acción.", tabs: ["Barbería", "Salón", "Préstamos", "Facturación"] },
+  videos: { title: "Mira nuestros videos" },
+  process: {
+    title: "De la idea a tu sistema funcionando",
+    steps: [["Hablamos", "Nos cuentas cómo funciona tu negocio y qué te quita tiempo."], ["Te mostramos una demo", "Ves cómo quedaría antes de pagar por construirlo."], ["Lo construimos", "Desarrollamos y probamos todo contigo."], ["Lo lanzamos", "Lo publicamos y te acompañamos después."]],
+  },
+  contact: {
+    title: "¿Hablamos de tu negocio?",
+    sub: "Déjanos tus datos y te escribimos hoy mismo. O escríbenos directo por WhatsApp.",
+    name: "Tu nombre", phone: "WhatsApp o teléfono", email: "Correo (opcional)", business: "Nombre de tu negocio",
+    service: "¿Qué necesitas?", message: "Cuéntanos un poco", send: "Enviar mensaje", sending: "Enviando…",
+    ok: "Mensaje enviado. Te escribimos muy pronto.", err: "No se pudo enviar. Escríbenos por WhatsApp.",
+    options: ["Página web", "Sistema para mi negocio", "Agente de IA", "Facturación e-CF", "Otro"],
+  },
+  footer: { role: "CEO y fundador", rights: "Todos los derechos reservados.", tagline: "Webs, sistemas y agentes de IA para negocios que quieren crecer." },
+};
+
+const en: typeof es = {
+  nav: { services: "Services", agents: "AI Agents", flows: "Automations", demos: "Demos", contact: "Contact", cta: "Message us" },
+  hero: {
+    title1: "Technology that grows",
+    rotate: ["your barbershop", "your salon", "your lending", "your store", "your business"],
+    sub: "Websites, custom systems and AI agents that serve your customers while you work. Built for businesses in the Dominican Republic, the US and Spain.",
+    primary: "Message us on WhatsApp",
+    secondary: "See a system working",
+    bit: ["Hi! I'm Bit", "I reply at 3 AM", "I book your appointments", "I collect for you"],
+  },
+  services: {
+    title: "What we build",
+    sub: "Every business runs differently. So we don't sell templates: we build the system your business needs.",
+    items: [
+      ["web", "Websites", "Fast, beautiful, with WhatsApp one tap away. Online orders and bookings when you need them."],
+      ["barber", "Barbershops", "Online booking, automatic reminders and a QR stamp card that brings customers back."],
+      ["salon", "Beauty salons", "Every stylist's calendar on one screen, with automatic confirmation for each appointment."],
+      ["loan", "Lending", "Payments and interest calculated for you, late alerts and payment reminders on WhatsApp."],
+      ["ai", "AI agents", "Answer on WhatsApp and Instagram day and night, book appointments and pass you what matters."],
+      ["invoice", "E-invoicing (e-CF)", "Issue electronic invoices with ease and watch your sales live."],
+    ],
+  },
+  agent: {
+    title: "An employee who answers at 3 AM",
+    sub: "Your agent learns your prices, hours and services. It replies instantly, books appointments and sends the important stuff to you.",
+    points: ["Replies in seconds, day and night", "Books appointments and takes orders", "Alerts you about big sales and complaints", "Speaks English and Spanish"],
+    chat: [
+      ["in", "Hi, how much is a haircut?"],
+      ["out", "Hi! A haircut is $25 and we're open 9 AM to 7 PM. Want me to book you?"],
+      ["in", "Yes, tomorrow at 10"],
+      ["out", "Done ✅ You're booked tomorrow at 10:00 AM. I'll send you a reminder."],
+      ["in", "I need 50 units for my company"],
+      ["out", "Great! I'm sending your order to the owner right now 🔔"],
+    ],
+    alert: "Big sale: order for 50 units",
+    online: "online", typing: "typing...", business: "Your business", agent: "AI agent",
+  },
+  flow: {
+    title: "What an automation looks like inside",
+    sub: "This is a real flow of how we handle a WhatsApp message. Every step runs on its own, in seconds.",
+    run: "Run workflow", running: "Running…", done: "Done in 2.4 s",
+    nodes: {
+      trigger: ["New message", "WhatsApp"],
+      agent: ["AI agent", "Understands and replies"],
+      model: ["Model", "AI"], memory: ["Memory", "History"], tools: ["Tools", "Calendar · Prices"],
+      check: ["Big sale?", "Over $1,000"],
+      save: ["Save customer", "Database"],
+      owner: ["Notify owner", "Notification"],
+      reply: ["Reply", "WhatsApp"],
+    },
+    yes: "true", no: "false", item: "1 item",
+  },
+  stack: {
+    title: "How we build",
+    sub: "The same tools the fastest startups in the world use, applied to your business.",
+    items: [["Next.js", "Sites that load in under a second and show up on Google."], ["Vercel", "Your system live worldwide in seconds."], ["AI", "Agents that understand your customers like a person."]],
+    deploy: ["Building…", "Uploading to the cloud…", "Your system is live 🚀"],
+  },
+  demos: { title: "See them working", sub: "Tap each system to see it in action.", tabs: ["Barbershop", "Salon", "Lending", "Invoicing"] },
+  videos: { title: "Watch our videos" },
+  process: {
+    title: "From idea to a working system",
+    steps: [["We talk", "You tell us how your business works and what eats your time."], ["We show you a demo", "You see how it would look before paying to build it."], ["We build it", "We develop and test everything with you."], ["We launch it", "We go live and keep supporting you."]],
+  },
+  contact: {
+    title: "Let's talk about your business",
+    sub: "Leave your details and we'll reach out today. Or message us directly on WhatsApp.",
+    name: "Your name", phone: "WhatsApp or phone", email: "Email (optional)", business: "Business name",
+    service: "What do you need?", message: "Tell us a bit more", send: "Send message", sending: "Sending…",
+    ok: "Message sent. We'll reach out very soon.", err: "Couldn't send. Message us on WhatsApp.",
+    options: ["Website", "System for my business", "AI agent", "E-invoicing", "Other"],
+  },
+  footer: { role: "CEO and founder", rights: "All rights reserved.", tagline: "Websites, systems and AI agents for businesses that want to grow." },
+};
+
+export const dict = { es, en };
+export type Dict = typeof es;

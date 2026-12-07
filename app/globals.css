@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0b1b3a;
+  --color-ink-soft: #4a5875;
+  --color-brand: #1d4ed8;
+  --color-bit: #38bdf8;
+  --color-mist: #e8f0fe;
+  --color-paper: #f5f8fc;
+  --color-line: #e2e8f2;
+  --spacing-18: 4.5rem;
+}
+
+html { scroll-behavior: smooth; }
+body { background: #fff; color: var(--color-ink); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+::selection { background: var(--color-bit); color: var(--color-ink); }
+section[id] { scroll-margin-top: 84px; }
+:focus-visible { outline: 3px solid var(--color-bit); outline-offset: 3px; border-radius: 6px; }
+
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .6rem; border-radius: 14px; font-weight: 700; transition: transform .2s, background .2s, box-shadow .2s; }
+  .btn-primary { color: #fff; background: var(--color-brand); box-shadow: 0 2px 0 #1638a8, 0 10px 24px -10px rgb(29 78 216 / .7); }
+  .btn-primary:hover { transform: translateY(-2px); background: #1e40af; }
+  .btn-primary:disabled { opacity: .6; }
+  .btn-ghost { color: var(--color-ink); background: #fff; border: 1.5px solid var(--color-line); }
+  .btn-ghost:hover { border-color: var(--color-ink); }
+  .h-display { font-family: var(--font-display); font-weight: 700; letter-spacing: -.03em; line-height: .98; font-variation-settings: "opsz" 96; }
+}
+
+/* pixel dots in hero */
+.pixel { position: absolute; background: var(--color-bit); animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .15; transform: scale(.8); } 50% { opacity: .9; transform: scale(1); } }
+.word-in { animation: wordin .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes wordin { from { transform: translateY(70%); opacity: 0; filter: blur(4px); } to { transform: none; opacity: 1; filter: none; } }
+
+/* Bit */
+.bit-body { animation: bob 2.6s ease-in-out infinite; }
+.bit-shadow { animation: shadow 2.6s ease-in-out infinite; transform-origin: 80px 183px; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.8); opacity: .6; } }
+.bit-eyes { animation: blink 4.2s infinite; transform-origin: 80px 52px; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.bit-led { animation: led 1.4s ease-in-out infinite; }
+@keyframes led { 50% { fill: #7dd3fc; } }
+.bit-wave { animation: wave 2.6s ease-in-out infinite; }
+@keyframes wave { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-150deg); } 80% { transform: rotate(-120deg); } 90% { transform: rotate(-150deg); } }
+.bit-mouth { animation: talk 3s steps(1) infinite; }
+@keyframes talk { 0%, 40%, 100% { height: 6px; } 10%, 30% { height: 10px; } 20% { height: 4px; } }
+
+/* chat */
+.phone { border-radius: 2.4rem; border: 9px solid var(--color-ink); background: var(--color-ink); overflow: hidden; box-shadow: 0 30px 60px -24px rgb(11 27 58 / .45); }
+.wa-bg { background-color: #efe7dd; background-image: radial-gradient(rgb(0 0 0 / .045) 1px, transparent 1px); background-size: 14px 14px; }
+.typing-dot { animation: tdot 1s infinite; }
+@keyframes tdot { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+/* workflow canvas */
+.canvas-dots { background-color: #f7f9fc; background-image: radial-gradient(#cdd6e4 1.2px, transparent 1.2px); background-size: 22px 22px; }
+.edge-flow { stroke-dasharray: 6 7; animation: edge .6s linear infinite; }
+@keyframes edge { to { stroke-dashoffset: -13; } }
+.node-run { animation: noderun 1s ease-in-out infinite; }
+@keyframes noderun { 50% { box-shadow: 0 0 0 6px rgb(56 189 248 / .25); } }
+
+.caret { animation: caret 1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.late-row { animation: late 1.6s ease-in-out infinite; }
+@keyframes late { 50% { background: #fde2e2; } }
+.wa-float { animation: wapulse 2.4s ease-in-out infinite; }
+@keyframes wapulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.marquee { animation: marquee 30s linear infinite; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
