@@ -3,6 +3,8 @@
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN            → revisa token, cuenta, página y suscripciones
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&subscribe=1 → además suscribe la cuenta a los webhooks
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&convos=1    → prueba si se pueden leer las conversaciones de DM
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&perms=1     → permisos que tiene el token
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&get=RUTA[&as=page] → consulta de solo lectura a la Graph API (diagnóstico)
  * Nunca devuelve tokens.
  */
 export const runtime = "nodejs";
@@ -81,6 +83,17 @@ export async function GET(req: Request) {
       out.convosPageSystemToken = brief(await call(host, `${page.id}/conversations?platform=instagram&fields=${fields}&limit=3`));
       if (page.access_token) out.convosPageToken = brief(await call(host, `${page.id}/conversations?platform=instagram&fields=${fields}&limit=3`, page.access_token));
     }
+  }
+  if (params.get("perms") === "1") {
+    const token = process.env.IG_ACCESS_TOKEN ?? "";
+    const dbg = await call(host, `debug_token?input_token=${encodeURIComponent(token)}`);
+    const d = (dbg.body as { data?: { type?: string; is_valid?: boolean; expires_at?: number; scopes?: string[]; granular_scopes?: unknown } })?.data;
+    out.perms = d ? { type: d.type, valid: d.is_valid, expires: d.expires_at, scopes: d.scopes, granular: d.granular_scopes } : dbg;
+  }
+  const get = params.get("get");
+  if (get && !/access_token/i.test(get)) {
+    const r = await call(host, get, params.get("as") === "page" ? page?.access_token : undefined);
+    out.get = { path: get, status: r.status, body: JSON.stringify(r.body).slice(0, 3000) };
   }
   out.subscribedIg = await call(host, `${id}/subscribed_apps`);
   if (page?.access_token) out.subscribedPage = await call(host, `${page.id}/subscribed_apps`, page.access_token);
