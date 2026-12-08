@@ -5,10 +5,13 @@
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&convos=1    → prueba si se pueden leer las conversaciones de DM
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&perms=1     → permisos que tiene el token
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&get=RUTA[&as=page] → consulta de solo lectura a la Graph API (diagnóstico)
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&dm=1[&late=1]  → qué respondería el bot de mensajes ahora (no envía nada)
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&ai=TEXTO        → qué respondería la IA si alguien escribe TEXTO (no envía nada)
  * Nunca devuelve tokens.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const VERSION = "v26.0";
 
@@ -29,6 +32,26 @@ export async function GET(req: Request) {
   if (!process.env.IG_VERIFY_TOKEN || params.get("key") !== process.env.IG_VERIFY_TOKEN) return new Response("Forbidden", { status: 403 });
   const id = process.env.IG_USER_ID;
   const host = process.env.IG_GRAPH_HOST || "graph.instagram.com";
+
+  // Pruebas del bot de mensajes (no envían nada ni guardan nada)
+  if (params.get("dm") === "1") {
+    const { pollDms } = await import("@/lib/igDm");
+    return Response.json(await pollDms({ dry: true, late: params.get("late") === "1" }));
+  }
+  const ai = params.get("ai");
+  if (ai) {
+    const { decide } = await import("@/lib/igAi");
+    const { PRIVATE_MESSAGE } = await import("@/lib/instagram");
+    const lines = [
+      { from: "nosotros" as const, text: PRIVATE_MESSAGE },
+      ...ai.split("|").map(t => ({ from: (t.startsWith(">") ? "nosotros" : "cliente") as "nosotros" | "cliente", text: t.replace(/^>/, "").trim() })),
+    ];
+    const pending: string[] = [];
+    for (let i = lines.length - 1; i >= 0 && lines[i].from === "cliente"; i--) pending.unshift(lines[i].text);
+    const t0 = Date.now();
+    const decision = await decide({ username: "prueba", comment: params.get("comment") ?? "info", business: null, demosSent: [], replies: lines.filter(l => l.from === "nosotros").length - 1, lines, pending });
+    return Response.json({ ms: Date.now() - t0, oidc: !!req.headers.get("x-vercel-oidc-token"), decision });
+  }
 
   const accounts = await call(host, "me/accounts?fields=id,name,access_token,instagram_business_account");
   const list = ((accounts.body as { data?: { id: string; name: string; access_token?: string; instagram_business_account?: { id: string } }[] })?.data) ?? [];

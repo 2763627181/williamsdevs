@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { graph, handleComment } from "@/lib/igBot";
+import { pollDms } from "@/lib/igDm";
 import { knownIds } from "@/lib/igLog";
 import { MAX_AGE_DAYS, shouldRespond } from "@/lib/instagram";
 import { notify } from "@/lib/push";
@@ -6,6 +8,7 @@ import { notify } from "@/lib/push";
 /**
  * Plan B mientras Meta no envía los webhooks de comentarios: revisa los comentarios recientes de @williamsdevs_
  * y responde los nuevos. Se llama cada minuto desde un cron (Supabase pg_cron). Protegido con IG_VERIFY_TOKEN.
+ * Después de responder, en segundo plano, el bot de mensajes sigue las conversaciones por DM (lib/igDm.ts).
  *   GET /api/instagram/poll?key=IG_VERIFY_TOKEN          revisa y responde
  *   GET /api/instagram/poll?key=IG_VERIFY_TOKEN&dry=1    solo dice a quién respondería, sin responder
  */
@@ -25,6 +28,8 @@ export async function GET(req: Request) {
   const me = process.env.IG_USER_ID;
   if (!me || !process.env.IG_ACCESS_TOKEN) return Response.json({ ok: false, error: "not configured" });
   const started = Date.now();
+  // Los DMs se atienden después de responder al cron (la IA puede tardar unos segundos)
+  if (!params.get("dry")) after(() => pollDms({ deadline: started + 55_000 }).then(() => {}, e => console.error("[ig-dm]", e)));
 
   const res = await graph(`${me}/media?fields=id,comments.limit(50){id,text,username,timestamp,from,replies{username}}&limit=10`);
   if (!res.ok) {

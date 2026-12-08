@@ -1,17 +1,20 @@
 import { DM_COOLDOWN_DAYS, PRIVATE_MESSAGE, PUBLIC_REPLIES, PUBLIC_THANKS, pick, shouldRespond } from "./instagram";
-import { claim, logReply, personSeen } from "./igLog";
+import { claim, dbCall, logReply, personSeen } from "./igLog";
 
 /** Lógica del bot de Instagram, compartida por el webhook de Meta y la revisión de cada minuto. */
 
 const VERSION = "v26.0";
 const host = () => process.env.IG_GRAPH_HOST || "graph.instagram.com";
 
-/** Llamada a la Graph API con el token del sistema. GET si no hay body, POST si lo hay. */
-export async function graph(path: string, body?: Record<string, unknown>) {
+/**
+ * Llamada a la Graph API. GET si no hay body, POST si lo hay.
+ * Usa el token del sistema; `token` permite usar otro (el de la página, para leer y enviar DMs).
+ */
+export async function graph(path: string, body?: Record<string, unknown>, token = process.env.IG_ACCESS_TOKEN) {
   try {
     const r = await fetch(`https://${host()}/${VERSION}/${path}`, {
       method: body ? "POST" : "GET",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
@@ -77,6 +80,11 @@ export async function handleComment(c: IncomingComment, via: string): Promise<st
 
   // Instagram permite un solo DM por comentario, dentro de los 7 días siguientes
   const dm = await graph(`${process.env.IG_USER_ID}/messages`, { recipient: { comment_id: c.id }, message: { text: PRIVATE_MESSAGE } });
+  // Se anota la conversación para que el bot de mensajes la siga cuando la persona responda (lib/igDm.ts)
+  const igsid = dm.body?.recipient_id as string | undefined;
+  if (dm.ok && igsid) {
+    await dbCall("admin_ig_dm_open", { p_igsid: igsid, p_username: c.username ?? null, p_comment: c.text ?? null, p_mid: dm.body?.message_id ?? null, p_at: null });
+  }
   const reply = await graph(`${c.id}/replies`, { message: pick(PUBLIC_REPLIES) });
   await logReply({ ...base, dmOk: dm.ok, replyOk: reply.ok, source: via });
   return `DM ${dm.ok ? "✓" : "✕"} · respuesta ${reply.ok ? "✓" : "✕"}`;

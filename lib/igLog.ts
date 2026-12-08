@@ -1,5 +1,8 @@
 /** Registro de comentarios de Instagram (tabla ig_replies vía funciones admin_* de Supabase). */
 
+/** Llama una función admin_* de Supabase sin lanzar errores: { ok, data }. */
+export const dbCall = <T = unknown,>(fn: string, args: Record<string, unknown>) => call<T>(fn, args);
+
 async function call<T>(fn: string, args: Record<string, unknown>): Promise<{ ok: boolean; data: T | null }> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_KEY, token = process.env.ADMIN_DB_TOKEN;
   if (!url || !key || !token) return { ok: false, data: null };

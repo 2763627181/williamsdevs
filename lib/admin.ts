@@ -69,6 +69,21 @@ export type IgReply = {
 
 export type BotStatus = { last_run: string | null; last_status: string | null; runs_24h: number; fails_24h: number; last_error?: string | null };
 
+/** Bot de mensajes (DM) de Instagram: encendido o pausado, y su última revisión. */
+export type DmBot = { enabled: boolean; last_run: string | null; last_error: string | null };
+
+export type DmState = "abierto" | "conversando" | "lead" | "joshua" | "humano" | "cerrado";
+
+/** Una conversación por DM que siguió el bot (tabla ig_threads). */
+export type DmThread = {
+  igsid: string; username: string | null; thread_id: string | null; state: DmState;
+  business: string | null; demos: string[]; phone: string | null; lang: string | null; replies: number;
+  comment_text: string | null; opened_at: string | null; handled_at: string | null; claimed_at: string | null;
+  last_in: string | null; last_in_at: string | null; last_out: string | null; last_out_at: string | null;
+  bot_mids: string[]; log: { at: string; in?: string | null; out?: string | null; via?: string; error?: string }[];
+  lead_id: string | null; created_at: string; updated_at: string;
+};
+
 export type IgAccount = { username?: string; followers_count?: number; media_count?: number; ok: boolean };
 
 export async function igAccount(): Promise<IgAccount> {

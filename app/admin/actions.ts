@@ -59,6 +59,18 @@ export async function removePushSubscription(endpoint: string) {
   }
 }
 
+/** Enciende o pausa el bot de mensajes (DM) de Instagram. */
+export async function setDmBot(on: boolean) {
+  if (!(await isLoggedIn())) return { ok: false };
+  try {
+    await rpc("admin_dm_bot_set", { p_on: !!on });
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export async function sendTestPush() {
   if (!(await isLoggedIn())) return { sent: 0, total: 0 };
   return notify({ title: "Avisos activados ✅", body: "Así te van a llegar los contactos nuevos de la web y de Instagram.", url: "/admin", tag: "prueba" });
