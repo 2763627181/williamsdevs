@@ -75,7 +75,7 @@ const es = {
     ok: "Mensaje enviado. Te escribimos muy pronto.", err: "No se pudo enviar. Escríbenos por WhatsApp.",
     options: ["Página web", "Sistema para mi negocio", "Agente de IA", "Facturación e-CF", "Otro"],
   },
-  footer: { role: "CEO y fundador", rights: "Todos los derechos reservados.", tagline: "Webs, sistemas y agentes de IA para negocios que quieren crecer." },
+  footer: { privacy: "Política de privacidad", role: "CEO y fundador", rights: "Todos los derechos reservados.", tagline: "Webs, sistemas y agentes de IA para negocios que quieren crecer." },
 };
 
 const en: typeof es = {
@@ -150,7 +150,7 @@ const en: typeof es = {
     ok: "Message sent. We'll reach out very soon.", err: "Couldn't send. Message us on WhatsApp.",
     options: ["Website", "System for my business", "AI agent", "E-invoicing", "Other"],
   },
-  footer: { role: "CEO and founder", rights: "All rights reserved.", tagline: "Websites, systems and AI agents for businesses that want to grow." },
+  footer: { privacy: "Privacy policy", role: "CEO and founder", rights: "All rights reserved.", tagline: "Websites, systems and AI agents for businesses that want to grow." },
 };
 
 export const dict = { es, en };

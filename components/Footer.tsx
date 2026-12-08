@@ -29,7 +29,7 @@ export default function Footer() {
             </div>
           </div>
           <div className="mt-14 select-none font-display text-[19vw] font-extrabold leading-[.8] tracking-tighter text-white/[.06] md:text-[15vw]" aria-hidden="true">williamsdevs</div>
-          <p className="border-t border-white/10 py-6 text-sm text-sky-100/60">© {new Date().getFullYear()} WilliamsDevs. {t.footer.rights}</p>
+          <p className="flex flex-wrap justify-between gap-3 border-t border-white/10 py-6 text-sm text-sky-100/60"><span>© {new Date().getFullYear()} WilliamsDevs. {t.footer.rights}</span><a href="/privacidad" className="underline-offset-4 hover:text-white hover:underline">{t.footer.privacy}</a></p>
         </div>
       </footer>
       <a href={`https://wa.me/${WHATSAPP}`} target="_blank" rel="noopener" aria-label="WhatsApp" className="wa-float fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-emerald-500 text-white shadow-[0_10px_30px_rgba(16,185,129,.45)] sm:h-16 sm:w-16">
