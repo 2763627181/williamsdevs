@@ -44,14 +44,22 @@ export async function GET(req: Request) {
   const myName = (await api(`${me}?fields=username`)).body?.username as string | undefined;
   const now = Date.now();
   const answered: string[] = [];
+  const logged: string[] = [];
 
   for (const m of (res.body?.data ?? []) as Media[]) {
     for (const c of m.comments?.data ?? []) {
       if (!matchesKeyword(c.text)) continue;
       if (c.from?.id === me || (myName && c.username === myName)) continue;
       if (c.timestamp && now - new Date(c.timestamp).getTime() > MAX_AGE_MS) continue;
-      if ((c.replies?.data ?? []).some(r => r.username === myName)) continue; // ya respondido en Instagram
+      const answeredOnIg = (c.replies?.data ?? []).some(r => r.username === myName);
       if (await wasReplied(c.id)) continue; // ya está en el registro
+      if (answeredOnIg) {
+        // Ya tiene respuesta de @williamsdevs_ pero no está en el registro (p. ej. respondido antes de existir el registro):
+        // se anota sin volver a escribirle.
+        await logReply({ commentId: c.id, mediaId: m.id, username: c.username, text: c.text, dmOk: null, replyOk: true, source: "respondido (registro posterior)", at: c.timestamp });
+        logged.push(c.username ?? c.id);
+        continue;
+      }
 
       const dm = await api(`${me}/messages`, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: PRIVATE_MESSAGE } }) });
       const reply = await api(`${c.id}/replies`, { method: "POST", body: JSON.stringify({ message: pick(PUBLIC_REPLIES) }) });
@@ -59,5 +67,5 @@ export async function GET(req: Request) {
       if (reply.ok || dm.ok) { answered.push(c.username ?? c.id); console.log("[instagram-poll] respondido a @%s", c.username); }
     }
   }
-  return Response.json({ ok: true, answered });
+  return Response.json({ ok: true, answered, logged });
 }

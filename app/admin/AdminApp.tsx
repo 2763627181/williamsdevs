@@ -151,7 +151,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
                     <span className="ml-2 text-ink">“{r.comment_text}”</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Check ok={!!r.dm_ok} label="DM" /><Check ok={!!r.reply_ok} label="Respuesta" />
+                    <Check ok={r.dm_ok} label="DM" /><Check ok={r.reply_ok} label="Respuesta" />
                     <span className="text-ink-soft">{fmtDate(r.created_at)}</span>
                   </div>
                 </div>
@@ -269,7 +269,8 @@ function StatusPill({ s }: { s: string }) {
   const v = STATUS[s] ?? STATUS.nuevo;
   return <span className={`rounded-full px-3 py-1 text-xs font-bold ${v.cls}`}>{v.label}</span>;
 }
-function Check({ ok, label }: { ok: boolean; label: string }) {
+function Check({ ok, label }: { ok: boolean | null; label: string }) {
+  if (ok === null) return <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600" title="Se respondió antes de que existiera el registro">? {label}</span>;
   return <span className={`rounded-full px-2.5 py-1 font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{ok ? "✓" : "✕"} {label}</span>;
 }
 function Empty({ text }: { text: string }) {

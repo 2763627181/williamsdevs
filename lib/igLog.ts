@@ -23,9 +23,10 @@ export async function wasReplied(commentId: string): Promise<boolean> {
   return (await call("admin_ig_replied", { p_comment_id: commentId })) === true;
 }
 
-export async function logReply(r: { commentId: string; mediaId?: string; username?: string; text?: string; dmOk: boolean; replyOk: boolean; source: string }) {
+/** Guarda un comentario respondido. dmOk = null cuando no se sabe si salió el DM. `at` = hora del comentario (opcional). */
+export async function logReply(r: { commentId: string; mediaId?: string; username?: string; text?: string; dmOk: boolean | null; replyOk: boolean; source: string; at?: string }) {
   await call("admin_log_ig_reply", {
     p_comment_id: r.commentId, p_media_id: r.mediaId ?? null, p_username: r.username ?? null, p_text: r.text ?? null,
-    p_dm_ok: r.dmOk, p_reply_ok: r.replyOk, p_source: r.source,
+    p_dm_ok: r.dmOk, p_reply_ok: r.replyOk, p_source: r.source, p_at: r.at ?? null,
   });
 }
