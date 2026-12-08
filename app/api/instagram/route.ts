@@ -23,6 +23,7 @@ const host = () => process.env.IG_GRAPH_HOST || "graph.instagram.com";
 
 export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
+  console.log("[instagram] verificación de Meta:", p.get("hub.mode"));
   const ok = p.get("hub.mode") === "subscribe" && !!process.env.IG_VERIFY_TOKEN && p.get("hub.verify_token") === process.env.IG_VERIFY_TOKEN;
   return ok ? new Response(p.get("hub.challenge") ?? "", { status: 200 }) : new Response("Forbidden", { status: 403 });
 }
@@ -48,30 +49,9 @@ async function graph(path: string, body: Record<string, unknown>, token = proces
   return r.ok;
 }
 
-/**
- * Con graph.facebook.com los mensajes se envían desde la página de Facebook unida al Instagram,
- * con el token de esa página (se obtiene del token del usuario del sistema y se guarda en memoria).
- */
-let pageCache: { id: string; token: string } | null = null;
-async function getPage() {
-  if (pageCache) return pageCache;
-  const r = await fetch(`https://graph.facebook.com/${VERSION}/me/accounts?fields=id,access_token,instagram_business_account`, {
-    headers: { Authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}` }, cache: "no-store",
-  });
-  if (!r.ok) { console.error("[instagram] me/accounts", r.status, await r.text()); return null; }
-  const data = (await r.json()) as { data?: { id: string; access_token?: string; instagram_business_account?: { id: string } }[] };
-  const page = data.data?.find(p => p.instagram_business_account?.id === process.env.IG_USER_ID && p.access_token);
-  if (page?.access_token) pageCache = { id: page.id, token: page.access_token };
-  return pageCache;
-}
-
+/** DM privado al que comentó (probado: funciona con el token de usuario del sistema en graph.facebook.com). */
 async function sendPrivateReply(commentId: string, text: string) {
-  const body = { recipient: { comment_id: commentId }, message: { text } };
-  if (host() === "graph.facebook.com") {
-    const page = await getPage();
-    if (page && (await graph(`${page.id}/messages`, body, page.token))) return true;
-  }
-  return graph(`${process.env.IG_USER_ID}/messages`, body);
+  return graph(`${process.env.IG_USER_ID}/messages`, { recipient: { comment_id: commentId }, message: { text } });
 }
 
 async function handleComment(c: CommentValue) {
@@ -89,7 +69,8 @@ async function handleComment(c: CommentValue) {
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!validSignature(raw, req.headers.get("x-hub-signature-256"))) return new Response("Invalid signature", { status: 401 });
+  console.log("[instagram] aviso recibido:", raw.slice(0, 500));
+  if (!validSignature(raw, req.headers.get("x-hub-signature-256"))) { console.warn("[instagram] firma inválida"); return new Response("Invalid signature", { status: 401 }); }
   if (!process.env.IG_ACCESS_TOKEN || !process.env.IG_USER_ID) return new Response("Not configured", { status: 200 });
 
   let data: Payload;

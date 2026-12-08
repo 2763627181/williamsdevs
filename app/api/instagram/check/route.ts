@@ -42,6 +42,21 @@ export async function GET(req: Request) {
     out.subscribeIg = await call(host, `${id}/subscribed_apps?subscribed_fields=comments,messages`, undefined, "POST");
     if (page?.access_token) out.subscribePage = await call(host, `${page.id}/subscribed_apps?subscribed_fields=feed,messages`, page.access_token, "POST");
   }
+  const test = params.get("test");
+  if (test) {
+    const body = (text: string) => ({ recipient: { comment_id: test }, message: { text } });
+    const json = (b: unknown) => ({ method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}` }, body: JSON.stringify(b) });
+    const post = async (path: string, b: unknown, token?: string) => {
+      const init = json(b) as RequestInit & { headers: Record<string, string> };
+      if (token) init.headers.Authorization = `Bearer ${token}`;
+      const r = await fetch(`https://${host}/${VERSION}/${path}`, init);
+      return { status: r.status, body: await r.json().catch(() => null) };
+    };
+    const { PRIVATE_MESSAGE } = await import("@/lib/instagram");
+    out.testDmIg = await post(`${id}/messages`, body(PRIVATE_MESSAGE));
+    if ((out.testDmIg as { status: number }).status !== 200 && page?.access_token) out.testDmPage = await post(`${page.id}/messages`, body(PRIVATE_MESSAGE), page.access_token);
+    out.testReply = await post(`${test}/replies`, { message: "¡Te escribí por mensaje privado! 📩" });
+  }
   out.subscribedIg = await call(host, `${id}/subscribed_apps`);
   if (page?.access_token) out.subscribedPage = await call(host, `${page.id}/subscribed_apps`, page.access_token);
   return Response.json(out);
