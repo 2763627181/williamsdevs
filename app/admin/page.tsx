@@ -1,0 +1,32 @@
+import { redirect } from "next/navigation";
+import { isLoggedIn, rpc, igAccount, type Lead, type IgReply, type BotStatus } from "@/lib/admin";
+import { KEYWORDS, PRIVATE_MESSAGE, PUBLIC_REPLIES } from "@/lib/instagram";
+import AdminApp from "./AdminApp";
+
+export const dynamic = "force-dynamic";
+
+async function safe<T>(p: Promise<T>, fallback: T): Promise<[T, boolean]> {
+  try { return [await p, true]; } catch (e) { console.error("[admin]", e); return [fallback, false]; }
+}
+
+export default async function AdminPage() {
+  if (!(await isLoggedIn())) redirect("/admin/login");
+
+  const [[leads, leadsOk], [replies, repliesOk], [status], account] = await Promise.all([
+    safe(rpc<Lead[]>("admin_leads"), []),
+    safe(rpc<IgReply[]>("admin_ig_replies"), []),
+    safe(rpc<BotStatus[]>("admin_bot_status"), []),
+    igAccount(),
+  ]);
+
+  return (
+    <AdminApp
+      leads={leads}
+      replies={replies}
+      bot={status[0] ?? null}
+      account={account}
+      errors={{ leads: !leadsOk, replies: !repliesOk }}
+      bots={{ keywords: KEYWORDS, dm: PRIVATE_MESSAGE, publicReplies: PUBLIC_REPLIES }}
+    />
+  );
+}

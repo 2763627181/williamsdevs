@@ -1,0 +1,277 @@
+"use client";
+import { useActionState, useEffect, useMemo, useState } from "react";
+import Bit from "@/components/Bit";
+import { Icon, Logo } from "@/components/ui";
+import type { BotStatus, IgAccount, IgReply, Lead } from "@/lib/admin";
+import { logout, updateLead } from "./actions";
+
+type Props = {
+  leads: Lead[];
+  replies: IgReply[];
+  bot: BotStatus | null;
+  account: IgAccount;
+  errors: { leads: boolean; replies: boolean };
+  bots: { keywords: string[]; dm: string; publicReplies: string[] };
+};
+
+const TABS = [["resumen", "Resumen"], ["contactos", "Contactos"], ["instagram", "Instagram"], ["enlaces", "Enlaces"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+const STATUS: Record<string, { label: string; cls: string }> = {
+  nuevo: { label: "Nuevo", cls: "bg-blue-100 text-blue-800" },
+  contactado: { label: "Contactado", cls: "bg-amber-100 text-amber-800" },
+  cerrado: { label: "Cerrado", cls: "bg-emerald-100 text-emerald-800" },
+  descartado: { label: "Descartado", cls: "bg-slate-200 text-slate-700" },
+};
+
+const TZ = "America/Santo_Domingo";
+const fmtDate = (s: string) => new Date(s).toLocaleString("es-DO", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+function ago(s: string | null) {
+  if (!s) return "nunca";
+  const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
+  if (m < 1) return "hace menos de 1 min";
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} días`;
+}
+function waLink(phone: string | null, name: string | null) {
+  let d = (phone ?? "").replace(/\D/g, "");
+  if (d.length === 10 && /^(809|829|849)/.test(d)) d = "1" + d;
+  if (!d) return null;
+  const text = `Hola${name ? " " + name.split(" ")[0] : ""}, te escribo de WilliamsDevs por tu mensaje en la web. ¿Cuándo podemos hablar?`;
+  return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+}
+
+export default function AdminApp({ leads, replies, bot, account, errors, bots }: Props) {
+  const [tab, setTab] = useState<Tab>("resumen");
+  useEffect(() => {
+    try { const t = localStorage.getItem("wd-admin-tab"); if (t && TABS.some(([k]) => k === t)) setTab(t as Tab); } catch {}
+  }, []);
+  const go = (t: Tab) => { setTab(t); try { localStorage.setItem("wd-admin-tab", t); } catch {} };
+
+  const newLeads = leads.filter(l => l.status === "nuevo").length;
+  const botOk = !!bot?.last_run && Date.now() - new Date(bot.last_run).getTime() < 5 * 60000 && bot.last_status === "200";
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+      <header className="flex items-center justify-between gap-3 py-5">
+        <a href="/admin" className="flex items-center gap-2.5"><Logo className="text-2xl" /><span className="font-display text-lg font-bold">Panel</span></a>
+        <div className="flex items-center gap-2">
+          <a href="/" target="_blank" className="btn btn-ghost h-10 px-4 text-sm">Ver web</a>
+          <form action={logout}><button className="btn btn-ghost h-10 px-4 text-sm">Salir</button></form>
+        </div>
+      </header>
+
+      <nav className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => go(k)}
+            className={`flex flex-none items-center gap-2 rounded-full border-2 px-5 py-2.5 text-sm font-bold transition ${tab === k ? "border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-ink"}`}>
+            {label}
+            {k === "contactos" && newLeads > 0 && <span className={`rounded-full px-2 py-0.5 text-xs ${tab === k ? "bg-white text-ink" : "bg-brand text-white"}`}>{newLeads}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "resumen" && (
+        <section className="grid gap-5">
+          <div className="flex flex-col items-start gap-5 rounded-[22px] border border-line bg-white p-6 sm:flex-row sm:items-center">
+            <Bit size={80} wave={false} />
+            <div>
+              <h1 className="h-display text-3xl sm:text-4xl">Hola, Joshua</h1>
+              <p className="mt-2 text-ink-soft">
+                {newLeads > 0 ? <>Tienes <b className="text-ink">{newLeads} {newLeads === 1 ? "contacto nuevo" : "contactos nuevos"}</b> esperando respuesta.</> : "No hay contactos nuevos por responder."}{" "}
+                El bot de Instagram {botOk ? "está activo" : "no ha revisado en los últimos minutos"}.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Contactos nuevos" value={newLeads} onClick={() => go("contactos")} />
+            <Stat label="Contactos en total" value={leads.length} onClick={() => go("contactos")} />
+            <Stat label="Respondidos en Instagram" value={replies.length} onClick={() => go("instagram")} />
+            <Stat label="Seguidores @williamsdevs_" value={account.followers_count ?? "—"} onClick={() => go("instagram")} />
+          </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel title="Últimos contactos" action={<button onClick={() => go("contactos")} className="text-sm font-bold text-brand">Ver todos</button>}>
+              {leads.slice(0, 4).map(l => (
+                <div key={l.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
+                  <div className="min-w-0"><div className="truncate font-semibold">{l.name}</div><div className="truncate text-sm text-ink-soft">{l.service || l.business || l.phone}</div></div>
+                  <StatusPill s={l.status} />
+                </div>
+              ))}
+              {leads.length === 0 && <Empty text="Cuando alguien llene el formulario de la web, aparece aquí." />}
+            </Panel>
+            <Panel title="Últimos comentarios respondidos" action={<button onClick={() => go("instagram")} className="text-sm font-bold text-brand">Ver todos</button>}>
+              {replies.slice(0, 4).map(r => (
+                <div key={r.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
+                  <div className="min-w-0"><div className="truncate font-semibold">@{r.username}</div><div className="truncate text-sm text-ink-soft">“{r.comment_text}”</div></div>
+                  <span className="flex-none text-xs text-ink-soft">{ago(r.created_at)}</span>
+                </div>
+              ))}
+              {replies.length === 0 && <Empty text="Cuando alguien comente “info” en Instagram, aparece aquí." />}
+            </Panel>
+          </div>
+        </section>
+      )}
+
+      {tab === "contactos" && <Leads leads={leads} error={errors.leads} />}
+
+      {tab === "instagram" && (
+        <section className="grid gap-5">
+          <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
+            <Panel title="Estado del bot">
+              <div className="flex items-center gap-3 py-2">
+                <span className={`h-3 w-3 flex-none rounded-full ${botOk ? "bg-emerald-500" : "bg-amber-500"}`} />
+                <b>{botOk ? "Activo" : "Revisar"}</b>
+              </div>
+              <Row k="Última revisión" v={ago(bot?.last_run ?? null)} />
+              <Row k="Revisiones recientes (6 h)" v={String(bot?.runs_24h ?? 0)} />
+              <Row k="Fallos recientes (6 h)" v={String(bot?.fails_24h ?? 0)} />
+              <Row k="Cuenta" v={account.ok ? `@${account.username}` : "sin conexión"} />
+              <Row k="Publicaciones" v={String(account.media_count ?? "—")} />
+              <p className="mt-3 text-sm text-ink-soft">Revisa los comentarios de tus 10 publicaciones más recientes cada minuto.</p>
+            </Panel>
+            <Panel title="Lo que responde">
+              <div className="text-sm font-semibold text-ink-soft">Palabras que lo activan</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">{bots.keywords.map(k => <span key={k} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-brand">{k}</span>)}</div>
+              <div className="mt-4 text-sm font-semibold text-ink-soft">Mensaje privado</div>
+              <p className="mt-2 whitespace-pre-line rounded-2xl rounded-tl-sm bg-[#d9fdd3] px-4 py-3 text-[15px]">{bots.dm}</p>
+              <div className="mt-4 text-sm font-semibold text-ink-soft">Respuesta en el comentario (una al azar)</div>
+              <ul className="mt-2 space-y-1.5 text-[15px]">{bots.publicReplies.map(r => <li key={r}>{r}</li>)}</ul>
+              <p className="mt-4 text-sm text-ink-soft">Para cambiar el mensaje o las palabras, pídeselo a Claude.</p>
+            </Panel>
+          </div>
+          <Panel title={`Comentarios respondidos (${replies.length})`}>
+            {errors.replies && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">No se pudieron cargar los comentarios.</p>}
+            <div className="divide-y divide-line">
+              {replies.map(r => (
+                <div key={r.id} className="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4">
+                  <div className="min-w-0">
+                    <a href={`https://instagram.com/${r.username}`} target="_blank" rel="noopener" className="font-semibold text-brand">@{r.username}</a>
+                    <span className="ml-2 text-ink">“{r.comment_text}”</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Check ok={!!r.dm_ok} label="DM" /><Check ok={!!r.reply_ok} label="Respuesta" />
+                    <span className="text-ink-soft">{fmtDate(r.created_at)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {replies.length === 0 && !errors.replies && <Empty text="Todavía no hay comentarios respondidos." />}
+          </Panel>
+        </section>
+      )}
+
+      {tab === "enlaces" && (
+        <section className="grid gap-4 sm:grid-cols-2">
+          {[
+            ["Web pública", "williamsdevs.vercel.app", "https://williamsdevs.vercel.app"],
+            ["Vercel", "Publicaciones, variables y registros", "https://vercel.com/joshuasteven486-6512s-projects/williamsdevs"],
+            ["Supabase", "Base de datos (joshuasteven487@gmail.com)", "https://supabase.com/dashboard/project/wxinplrgvrcyilhwgiys"],
+            ["GitHub", "Código de la web", "https://github.com/2763627181/williamsdevs"],
+            ["App de Meta", "WilliamsDevs Bot", "https://developers.facebook.com/apps/1488300286717916/"],
+            ["Instagram", "@williamsdevs_", "https://instagram.com/williamsdevs_"],
+            ["Business Suite", "Mensajes y publicaciones", "https://business.facebook.com/"],
+            ["Política de privacidad", "/privacidad", "https://williamsdevs.vercel.app/privacidad"],
+          ].map(([t, d, h]) => (
+            <a key={h} href={h} target="_blank" rel="noopener" className="group flex items-center justify-between gap-4 rounded-[22px] border border-line bg-white p-5 transition hover:border-ink">
+              <span className="min-w-0"><span className="block font-display text-xl font-bold">{t}</span><span className="block truncate text-sm text-ink-soft">{d}</span></span>
+              <Icon name="arrow" className="h-5 w-5 flex-none text-ink-soft transition group-hover:translate-x-1 group-hover:text-ink" />
+            </a>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Leads({ leads, error }: { leads: Lead[]; error: boolean }) {
+  const [filter, setFilter] = useState("todos");
+  const [q, setQ] = useState("");
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return leads.filter(l => (filter === "todos" || l.status === filter) &&
+      (!s || [l.name, l.phone, l.email, l.business, l.service, l.message].some(v => v?.toLowerCase().includes(s))));
+  }, [leads, filter, q]);
+
+  return (
+    <section>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          {["todos", ...Object.keys(STATUS)].map(s => (
+            <button key={s} onClick={() => setFilter(s)} className={`flex-none rounded-full px-4 py-2 text-sm font-semibold transition ${filter === s ? "bg-ink text-white" : "bg-white text-ink-soft hover:text-ink"}`}>
+              {s === "todos" ? `Todos (${leads.length})` : `${STATUS[s].label} (${leads.filter(l => l.status === s).length})`}
+            </button>
+          ))}
+        </div>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar nombre, teléfono, negocio…" className="w-full rounded-xl border-2 border-line bg-white px-4 py-2.5 outline-none focus:border-brand sm:w-72" />
+      </div>
+      {error && <p className="mb-4 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">No se pudieron cargar los contactos.</p>}
+      <div className="grid gap-4">
+        {list.map(l => <LeadCard key={l.id} lead={l} />)}
+        {list.length === 0 && !error && <div className="rounded-[22px] border border-line bg-white p-6"><Empty text={leads.length ? "Ningún contacto coincide con ese filtro." : "Cuando alguien llene el formulario de la web, aparece aquí."} /></div>}
+      </div>
+    </section>
+  );
+}
+
+function LeadCard({ lead: l }: { lead: Lead }) {
+  const [state, action, pending] = useActionState(updateLead, undefined);
+  const wa = waLink(l.phone, l.name);
+  return (
+    <article className="rounded-[22px] border border-line bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-display text-2xl font-bold">{l.name}</h3>
+          <p className="text-sm text-ink-soft">{[l.business, l.service].filter(Boolean).join(" — ") || "Sin negocio indicado"}</p>
+        </div>
+        <div className="flex items-center gap-2"><StatusPill s={l.status} /><span className="text-xs text-ink-soft">{fmtDate(l.created_at)}</span></div>
+      </div>
+      {l.message && <p className="mt-4 whitespace-pre-line rounded-2xl bg-paper p-4 text-[15px] leading-relaxed">{l.message}</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {wa && <a href={wa} target="_blank" rel="noopener" className="btn h-10 bg-emerald-500 px-4 text-sm text-white hover:bg-emerald-600"><Icon name="wa" className="h-4 w-4" />WhatsApp {l.phone}</a>}
+        {l.email && <a href={`mailto:${l.email}`} className="btn btn-ghost h-10 px-4 text-sm">{l.email}</a>}
+        {l.lang && <span className="self-center text-xs font-semibold uppercase text-ink-soft">Idioma: {l.lang}</span>}
+      </div>
+      <form action={action} className="mt-4 grid gap-2 border-t border-line pt-4 sm:grid-cols-[180px_1fr_auto] sm:items-start">
+        <input type="hidden" name="id" value={l.id} />
+        <select name="status" defaultValue={l.status} aria-label="Estado" className="rounded-xl border-2 border-line bg-white px-3 py-2.5 font-semibold outline-none focus:border-brand">
+          {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        <textarea name="notes" defaultValue={l.notes ?? ""} rows={1} placeholder="Notas (ej. le mandé la demo el lunes)" aria-label="Notas" className="min-h-[46px] resize-y rounded-xl border-2 border-line px-3 py-2.5 outline-none focus:border-brand" />
+        <button disabled={pending} className="btn btn-primary h-[46px] px-5 text-sm">{pending ? "Guardando…" : state?.ok ? "Guardado ✓" : "Guardar"}</button>
+        {state?.error && <p className="text-sm font-semibold text-red-700 sm:col-span-3">{state.error}</p>}
+      </form>
+    </article>
+  );
+}
+
+function Stat({ label, value, onClick }: { label: string; value: number | string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="rounded-[22px] border border-line bg-white p-5 text-left transition hover:border-ink">
+      <div className="font-display text-4xl font-bold">{value}</div>
+      <div className="mt-1 text-sm text-ink-soft">{label}</div>
+    </button>
+  );
+}
+function Panel({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="rounded-[22px] border border-line bg-white p-5 sm:p-6">
+      <div className="mb-2 flex items-center justify-between gap-3"><h2 className="font-display text-xl font-bold">{title}</h2>{action}</div>
+      {children}
+    </div>
+  );
+}
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-3 border-b border-line py-2.5 text-[15px] last:border-0"><span className="text-ink-soft">{k}</span><b className="text-right">{v}</b></div>;
+}
+function StatusPill({ s }: { s: string }) {
+  const v = STATUS[s] ?? STATUS.nuevo;
+  return <span className={`rounded-full px-3 py-1 text-xs font-bold ${v.cls}`}>{v.label}</span>;
+}
+function Check({ ok, label }: { ok: boolean; label: string }) {
+  return <span className={`rounded-full px-2.5 py-1 font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{ok ? "✓" : "✕"} {label}</span>;
+}
+function Empty({ text }: { text: string }) {
+  return <p className="py-4 text-ink-soft">{text}</p>;
+}

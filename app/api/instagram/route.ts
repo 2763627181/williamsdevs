@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { matchesKeyword, pick, PRIVATE_MESSAGE, PUBLIC_REPLIES } from "@/lib/instagram";
+import { logReply, wasReplied } from "@/lib/igLog";
 
 /**
  * Webhook de Instagram.
@@ -36,7 +37,7 @@ function validSignature(raw: string, header: string | null) {
   return got.length === expected.length && timingSafeEqual(Buffer.from(got), Buffer.from(expected));
 }
 
-type CommentValue = { id: string; text?: string; from?: { id: string; username?: string }; parent_id?: string };
+type CommentValue = { id: string; text?: string; from?: { id: string; username?: string }; parent_id?: string; media?: { id: string } };
 type Payload = { object?: string; entry?: { id: string; changes?: { field: string; value: CommentValue }[] }[] };
 
 async function graph(path: string, body: Record<string, unknown>, token = process.env.IG_ACCESS_TOKEN) {
@@ -60,10 +61,13 @@ async function handleComment(c: CommentValue) {
   if (c.parent_id) return; // solo comentarios principales, no respuestas dentro de un hilo
   if (!matchesKeyword(c.text)) return;
 
+  if (await wasReplied(c.id)) return;
+
   // 1) DM privado (Instagram permite uno por comentario, dentro de 7 días)
-  await sendPrivateReply(c.id, PRIVATE_MESSAGE);
+  const dmOk = await sendPrivateReply(c.id, PRIVATE_MESSAGE);
   // 2) Respuesta pública debajo del comentario
-  await graph(`${c.id}/replies`, { message: pick(PUBLIC_REPLIES) });
+  const replyOk = await graph(`${c.id}/replies`, { message: pick(PUBLIC_REPLIES) });
+  await logReply({ commentId: c.id, mediaId: c.media?.id, username: c.from.username, text: c.text, dmOk, replyOk, source: "aviso de Meta" });
   console.log("[instagram] respondido a @%s", c.from.username ?? c.from.id);
 }
 

@@ -1,4 +1,5 @@
 import { matchesKeyword, pick, PRIVATE_MESSAGE, PUBLIC_REPLIES } from "@/lib/instagram";
+import { logReply, wasReplied } from "@/lib/igLog";
 
 /**
  * Plan B mientras Meta no envía los webhooks de comentarios:
@@ -49,11 +50,13 @@ export async function GET(req: Request) {
       if (!matchesKeyword(c.text)) continue;
       if (c.from?.id === me || (myName && c.username === myName)) continue;
       if (c.timestamp && now - new Date(c.timestamp).getTime() > MAX_AGE_MS) continue;
-      if ((c.replies?.data ?? []).some(r => r.username === myName)) continue; // ya respondido
+      if ((c.replies?.data ?? []).some(r => r.username === myName)) continue; // ya respondido en Instagram
+      if (await wasReplied(c.id)) continue; // ya está en el registro
 
-      await api(`${me}/messages`, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: PRIVATE_MESSAGE } }) });
+      const dm = await api(`${me}/messages`, { method: "POST", body: JSON.stringify({ recipient: { comment_id: c.id }, message: { text: PRIVATE_MESSAGE } }) });
       const reply = await api(`${c.id}/replies`, { method: "POST", body: JSON.stringify({ message: pick(PUBLIC_REPLIES) }) });
-      if (reply.ok) { answered.push(c.username ?? c.id); console.log("[instagram-poll] respondido a @%s", c.username); }
+      await logReply({ commentId: c.id, mediaId: m.id, username: c.username, text: c.text, dmOk: dm.ok, replyOk: reply.ok, source: "revisión automática" });
+      if (reply.ok || dm.ok) { answered.push(c.username ?? c.id); console.log("[instagram-poll] respondido a @%s", c.username); }
     }
   }
   return Response.json({ ok: true, answered });
