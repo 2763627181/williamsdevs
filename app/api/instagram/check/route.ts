@@ -36,7 +36,9 @@ export async function GET(req: Request) {
   // Pruebas del bot de mensajes (no envían nada ni guardan nada)
   if (params.get("dm") === "1") {
     const { pollDms } = await import("@/lib/igDm");
-    return Response.json(await pollDms({ dry: true, late: params.get("late") === "1" }));
+    const { dbCall } = await import("@/lib/igLog");
+    const status = await dbCall("admin_dm_bot", {});
+    return Response.json({ status: status.data, ...(await pollDms({ dry: true, late: params.get("late") === "1" })) });
   }
   const ai = params.get("ai");
   if (ai) {

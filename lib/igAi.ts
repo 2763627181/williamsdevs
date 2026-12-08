@@ -186,19 +186,29 @@ export async function decide(ctx: DmContext): Promise<Decision> {
 
 const KEYWORDS: [DemoKey, RegExp][] = [
   ["barberia", /barber/i],
-  ["salon", /sal[oó]n|belleza|u[ñn]as|nails|spa\b|est[eé]tica|peluquer|estilista|cl[ií]nica|consultorio|dentist|citas/i],
+  ["salon", /sal[oó]n|belleza|u[ñn]as|nails|spa\b|est[eé]tica|peluquer|estilista|pesta[ñn]as|cejas|maquilla|masaj|cl[ií]nica|consultorio|dentist|odontol|citas/i],
   ["prestamos", /pr[eé]stamo|prestamista|financiera|cooperativa|cobros|loan/i],
-  ["facturacion", /tienda|colmado|restaurante|comida|ferreter|farmacia|boutique|ropa|ventas|vendo|factura|inventario|supermercado|store|shop/i],
+  ["facturacion", /tienda|colmado|restaurant|comida|pizzer|panader|reposter|cafeter|\bbar\b|licorer|ferreter|farmacia|boutique|ropa|zapat|celulares|repuesto|supermercado|minimarket|dealer|ventas|vendo|factura|inventario|store|shop/i],
 ];
+/** Saludos, "info", emojis: todavía no dijo nada de su negocio. */
+const SMALL_TALK_RE = /^(hola+|holi+|buenas?|buen[oa]s? (d[ií]as|tardes|noches)|saludos|hey|hi|hello|klk|kl[oe]|qu[eé] tal|que lo que|info|informaci[oó]n|m[aá]s info|me interesa|interesad[oa]|ok|okay|dale|s[ií]|claro|gracias|thanks|thank you)[\s!.?¡¿,]*$/i;
+const NOT_INTERESTED_RE = /\bno me interesa|\bno,? gracias|\bnot interested|\bno thanks/i;
+/** Palabras que indican que está describiendo su negocio. */
+const BUSINESS_CUE_RE = /\b(tengo|tenemos|soy|negocio|empresa|vendo|vendemos|trabajo|hago|hacemos|ofrezco|ofrecemos|my business|i have|i own|we sell|we have)\b/i;
 
 export function fallbackDecision(ctx: DmContext): Decision {
-  const text = ctx.pending.join("\n");
-  const lang: "es" | "en" = /\b(hi|hello|hey|my business|i have|how much|price|interested)\b/i.test(text) && !/[ñáéíóú¿¡]/i.test(text) ? "en" : "es";
+  const text = ctx.pending.join("\n").trim();
+  const lang: "es" | "en" = /\b(hi|hello|hey|my business|i have|i own|how much|price|interested|thanks)\b/i.test(text) && !/[ñáéíóú¿¡]/i.test(text) ? "en" : "es";
   const base = { business: ctx.business ?? null, demo: null, phone: null, next: "seguir" as const, lang, via: "reglas" as const };
   const en = lang === "en";
+  const handOff = { ...base, reply: "", next: "joshua" as const }; // no se entiende: mejor que siga Joshua
 
   const phone = findPhone(text);
   if (phone) return { ...base, phone, reply: en ? "Perfect, thank you! 🙌 Joshua will message you on WhatsApp to prepare your demo." : "¡Perfecto, gracias! 🙌 Joshua te escribe por WhatsApp para prepararte tu demo." };
+
+  if (NOT_INTERESTED_RE.test(text)) {
+    return { ...base, next: "terminar", reply: en ? "No problem! If you ever need it, we're here 🙌" : "¡Sin problema! Si algún día lo necesitas, aquí estamos 🙌" };
+  }
 
   const demo = KEYWORDS.find(([, re]) => re.test(text))?.[0] ?? null;
   if (demo && !ctx.demosSent.includes(demo)) {
@@ -209,9 +219,30 @@ export function fallbackDecision(ctx: DmContext): Decision {
     };
   }
   if (PRICE_ASK_RE.test(text)) return { ...base, reply: PRICE_REPLY[lang] };
-  if (ctx.replies === 0) {
-    return { ...base, reply: en ? "Thanks for writing! 😊 What kind of business do you have? That way we can show you how your system would look." : "¡Gracias por escribir! 😊 ¿Qué tipo de negocio tienes? Así te enseñamos cómo quedaría tu sistema." };
+
+  // Saludo, "info" o solo emojis: se le pregunta por su negocio (una sola vez)
+  const words = text.split(/\s+/).filter(w => /\p{L}/u.test(w)).length;
+  const smallTalk = SMALL_TALK_RE.test(text) || !/\p{L}{3,}/u.test(text) || (words <= 2 && !BUSINESS_CUE_RE.test(text) && !text.includes("?"));
+  if (smallTalk) {
+    if (ctx.replies > 0) return handOff;
+    return {
+      ...base,
+      reply: en ? "Hi! 😊 We build websites, systems and AI agents for businesses. What kind of business do you have? That way we can show you how yours would look."
+        : "¡Hola! 😊 Hacemos páginas web, sistemas y agentes de IA para negocios. ¿Qué tipo de negocio tienes? Así te enseñamos cómo quedaría el tuyo.",
+    };
   }
-  // No se entiende y ya se le preguntó: mejor que siga Joshua
-  return { ...base, reply: "", next: "joshua" };
+  // Pregunta que las reglas no saben responder: se pide el WhatsApp para que Joshua la conteste
+  if (text.includes("?")) {
+    if (ctx.replies > 1) return handOff;
+    return { ...base, reply: en ? "Good question! Joshua will explain it better on WhatsApp. What number can he reach you at?" : "¡Buena pregunta! Joshua te lo explica mejor por WhatsApp. ¿A qué número te escribe?" };
+  }
+  // Parece que describió su negocio (uno sin demo propia)
+  if (!ctx.business && ctx.replies < 2) {
+    return {
+      ...base, business: text.slice(0, 80),
+      reply: en ? "Great! 🙌 We build the system to fit any kind of business. What WhatsApp number can we reach you at to show you how yours would look?"
+        : "¡Genial! 🙌 Hacemos el sistema a la medida para cualquier tipo de negocio. ¿A qué número de WhatsApp te escribimos para enseñarte cómo quedaría el tuyo?",
+    };
+  }
+  return handOff;
 }
