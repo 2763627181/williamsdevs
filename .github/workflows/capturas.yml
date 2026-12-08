@@ -1,0 +1,29 @@
+name: Capturas de proyectos
+on:
+  push:
+    branches: [media]
+    paths: ["proyectos/urls.txt", "proyectos/capturar.mjs", ".github/workflows/capturas.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: media
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1 sharp@0
+      - run: npx playwright install --with-deps chromium
+      - run: node proyectos/capturar.mjs
+      - name: Guardar capturas en la rama media
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add proyectos/*.jpg
+          git commit -m "Capturas de proyectos" || echo "Sin cambios"
+          git push origin HEAD:media

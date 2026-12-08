@@ -1,0 +1,6 @@
+# slug  url   (una por línea; al cambiar este archivo se vuelven a tomar las capturas)
+glow-beauty-center https://glow-beauty-center.vercel.app
+don-moya-carnes https://don-moya-carnes.vercel.app
+paradise-homes-rd https://paradise-homes-rd-web.vercel.app
+first-capital https://first-capital-business-solutions.vercel.app
+quick-mow https://quick-mow-llc.vercel.app
