@@ -11,8 +11,11 @@ type Props = {
   bot: BotStatus | null;
   account: IgAccount;
   errors: { leads: boolean; replies: boolean };
-  bots: { keywords: string[]; dm: string; publicReplies: string[] };
+  bots: { keywords: string[]; dm: string; publicReplies: string[]; thanks: string[]; dmDays: number; maxAgeDays: number };
 };
+
+/** Comentarios a los que el bot sí respondió (no cuenta los omitidos, los que respondiste tú ni los que están en proceso). */
+const isAnswered = (r: IgReply) => !!(r.dm_ok || r.reply_ok) && !/^(omitido|procesando|ya tenía)/.test(r.source ?? "");
 
 const TABS = [["resumen", "Resumen"], ["contactos", "Contactos"], ["instagram", "Instagram"], ["enlaces", "Enlaces"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -51,6 +54,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
   const go = (t: Tab) => { setTab(t); try { localStorage.setItem("wd-admin-tab", t); } catch {} };
 
   const newLeads = leads.filter(l => l.status === "nuevo").length;
+  const answered = replies.filter(isAnswered).length;
   const botOk = !!bot?.last_run && Date.now() - new Date(bot.last_run).getTime() < 5 * 60000 && bot.last_status === "200";
 
   return (
@@ -88,7 +92,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Contactos nuevos" value={newLeads} onClick={() => go("contactos")} />
             <Stat label="Contactos en total" value={leads.length} onClick={() => go("contactos")} />
-            <Stat label="Respondidos en Instagram" value={replies.length} onClick={() => go("instagram")} />
+            <Stat label="Respondidos en Instagram" value={answered} onClick={() => go("instagram")} />
             <Stat label="Seguidores @williamsdevs_" value={account.followers_count ?? "—"} onClick={() => go("instagram")} />
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
@@ -101,14 +105,14 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
               ))}
               {leads.length === 0 && <Empty text="Cuando alguien llene el formulario de la web, aparece aquí." />}
             </Panel>
-            <Panel title="Últimos comentarios respondidos" action={<button onClick={() => go("instagram")} className="text-sm font-bold text-brand">Ver todos</button>}>
+            <Panel title="Últimos comentarios en Instagram" action={<button onClick={() => go("instagram")} className="text-sm font-bold text-brand">Ver todos</button>}>
               {replies.slice(0, 4).map(r => (
                 <div key={r.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
                   <div className="min-w-0"><div className="truncate font-semibold">@{r.username}</div><div className="truncate text-sm text-ink-soft">“{r.comment_text}”</div></div>
                   <span className="flex-none text-xs text-ink-soft">{ago(r.created_at)}</span>
                 </div>
               ))}
-              {replies.length === 0 && <Empty text="Cuando alguien comente “info” en Instagram, aparece aquí." />}
+              {replies.length === 0 && <Empty text="Cuando alguien comente en tus publicaciones de Instagram, aparece aquí." />}
             </Panel>
           </div>
         </section>
@@ -131,17 +135,29 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
               <Row k="Publicaciones" v={String(account.media_count ?? "—")} />
               <p className="mt-3 text-sm text-ink-soft">Revisa los comentarios de tus 10 publicaciones más recientes cada minuto.</p>
             </Panel>
-            <Panel title="Lo que responde">
-              <div className="text-sm font-semibold text-ink-soft">Palabras que lo activan</div>
-              <div className="mt-2 flex flex-wrap gap-1.5">{bots.keywords.map(k => <span key={k} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-brand">{k}</span>)}</div>
+            <Panel title="Cómo responde">
+              <div className="text-sm font-semibold text-ink-soft">A quién</div>
+              {bots.keywords.length === 0 ? (
+                <p className="mt-1.5 text-[15px]">A <b>todos</b> los que comentan en tus publicaciones, digan lo que digan.</p>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-1.5">{bots.keywords.map(k => <span key={k} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-brand">{k}</span>)}</div>
+              )}
               <div className="mt-4 text-sm font-semibold text-ink-soft">Mensaje privado</div>
               <p className="mt-2 whitespace-pre-line rounded-2xl rounded-tl-sm bg-[#d9fdd3] px-4 py-3 text-[15px]">{bots.dm}</p>
               <div className="mt-4 text-sm font-semibold text-ink-soft">Respuesta en el comentario (una al azar)</div>
               <ul className="mt-2 space-y-1.5 text-[15px]">{bots.publicReplies.map(r => <li key={r}>{r}</li>)}</ul>
-              <p className="mt-4 text-sm text-ink-soft">Para cambiar el mensaje o las palabras, pídeselo a Claude.</p>
+              <div className="mt-4 text-sm font-semibold text-ink-soft">Si ya le escribió por DM en los últimos {bots.dmDays} días, solo le da las gracias</div>
+              <ul className="mt-2 space-y-1.5 text-[15px]">{bots.thanks.map(r => <li key={r}>{r}</li>)}</ul>
+              <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-ink-soft">
+                <li>Cada persona recibe el DM una sola vez cada {bots.dmDays} días, para que Instagram no lo tome como spam.</li>
+                <li>Si alguien comenta varias veces en la misma publicación, se le responde una sola vez.</li>
+                <li>Si tú ya le respondiste, el bot no se mete.</li>
+                <li>No responde comentarios de más de {bots.maxAgeDays} días: Instagram no deja enviar el DM después de 7.</li>
+              </ul>
+              <p className="mt-4 text-sm text-ink-soft">Para cambiar los mensajes o las reglas, pídeselo a Claude.</p>
             </Panel>
           </div>
-          <Panel title={`Comentarios respondidos (${replies.length})`}>
+          <Panel title={`Comentarios (${replies.length})`}>
             {errors.replies && <p className="rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">No se pudieron cargar los comentarios.</p>}
             <div className="divide-y divide-line">
               {replies.map(r => (
@@ -151,13 +167,13 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
                     <span className="ml-2 text-ink">“{r.comment_text}”</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <Check ok={r.dm_ok} label="DM" /><Check ok={r.reply_ok} label="Respuesta" />
+                    <Outcome r={r} />
                     <span className="text-ink-soft">{fmtDate(r.created_at)}</span>
                   </div>
                 </div>
               ))}
             </div>
-            {replies.length === 0 && !errors.replies && <Empty text="Todavía no hay comentarios respondidos." />}
+            {replies.length === 0 && !errors.replies && <Empty text="Todavía no hay comentarios." />}
           </Panel>
         </section>
       )}
@@ -269,8 +285,20 @@ function StatusPill({ s }: { s: string }) {
   const v = STATUS[s] ?? STATUS.nuevo;
   return <span className={`rounded-full px-3 py-1 text-xs font-bold ${v.cls}`}>{v.label}</span>;
 }
+/** Qué hizo el bot con el comentario, según cómo quedó en el registro. */
+function Outcome({ r }: { r: IgReply }) {
+  const s = r.source ?? "";
+  if (s === "procesando") return <Note>Respondiendo…</Note>;
+  if (s.startsWith("omitido")) return <Note>Ya se le respondió en este post</Note>;
+  if (s.startsWith("ya tenía")) return <Note>Ya le habías respondido tú</Note>;
+  if (s.startsWith("solo gracias")) return <><Check ok={r.reply_ok} label="Gracias" /><Note>DM ya enviado antes</Note></>;
+  return <><Check ok={r.dm_ok} label="DM" /><Check ok={r.reply_ok} label="Respuesta" /></>;
+}
+function Note({ children }: { children: React.ReactNode }) {
+  return <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">{children}</span>;
+}
 function Check({ ok, label }: { ok: boolean | null; label: string }) {
-  if (ok === null) return <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600" title="Se respondió antes de que existiera el registro">? {label}</span>;
+  if (ok === null) return <Note>{label} sin confirmar</Note>;
   return <span className={`rounded-full px-2.5 py-1 font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-700"}`}>{ok ? "✓" : "✕"} {label}</span>;
 }
 function Empty({ text }: { text: string }) {

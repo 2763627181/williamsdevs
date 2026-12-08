@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { isLoggedIn, rpc, igAccount, type Lead, type IgReply, type BotStatus } from "@/lib/admin";
-import { KEYWORDS, PRIVATE_MESSAGE, PUBLIC_REPLIES } from "@/lib/instagram";
+import { DM_COOLDOWN_DAYS, KEYWORDS, MAX_AGE_DAYS, PRIVATE_MESSAGE, PUBLIC_REPLIES, PUBLIC_THANKS, RESPOND_TO_ALL } from "@/lib/instagram";
 import AdminApp from "./AdminApp";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,14 @@ export default async function AdminPage() {
       bot={status[0] ?? null}
       account={account}
       errors={{ leads: !leadsOk, replies: !repliesOk }}
-      bots={{ keywords: KEYWORDS, dm: PRIVATE_MESSAGE, publicReplies: PUBLIC_REPLIES }}
+      bots={{
+        keywords: RESPOND_TO_ALL ? [] : KEYWORDS,
+        dm: PRIVATE_MESSAGE,
+        publicReplies: PUBLIC_REPLIES,
+        thanks: PUBLIC_THANKS,
+        dmDays: DM_COOLDOWN_DAYS,
+        maxAgeDays: MAX_AGE_DAYS,
+      }}
     />
   );
 }
