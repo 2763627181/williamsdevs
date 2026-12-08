@@ -5,6 +5,7 @@ import AgentChat from "@/components/AgentChat";
 import Workflow from "@/components/Workflow";
 import Stack from "@/components/Stack";
 import Demos from "@/components/Demos";
+import Projects from "@/components/Projects";
 import Videos from "@/components/Videos";
 import Process from "@/components/Process";
 import Contact from "@/components/Contact";
@@ -20,6 +21,7 @@ export default function Home() {
         <AgentChat />
         <Workflow />
         <Demos />
+        <Projects />
         <Videos />
         <Stack />
         <Process />

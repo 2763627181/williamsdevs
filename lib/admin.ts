@@ -67,7 +67,7 @@ export type IgReply = {
   dm_ok: boolean | null; reply_ok: boolean | null; source: string | null; created_at: string;
 };
 
-export type BotStatus = { last_run: string | null; last_status: string | null; runs_24h: number; fails_24h: number };
+export type BotStatus = { last_run: string | null; last_status: string | null; runs_24h: number; fails_24h: number; last_error?: string | null };
 
 export type IgAccount = { username?: string; followers_count?: number; media_count?: number; ok: boolean };
 

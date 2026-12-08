@@ -4,6 +4,7 @@ import Bit from "@/components/Bit";
 import { Icon, Logo } from "@/components/ui";
 import type { BotStatus, IgAccount, IgReply, Lead } from "@/lib/admin";
 import { logout, updateLead } from "./actions";
+import PushCard from "./PushCard";
 
 type Props = {
   leads: Lead[];
@@ -38,6 +39,15 @@ function ago(s: string | null) {
   if (h < 24) return `hace ${h} h`;
   return `hace ${Math.round(h / 24)} días`;
 }
+/** El error que guardó la última revisión del bot, en palabras. */
+function botError(raw: string) {
+  let msg = raw;
+  try { const j = JSON.parse(raw); msg = String(j.error ?? j.message ?? raw); } catch {}
+  if (/access blocked/i.test(msg)) return "Meta bloqueó el acceso de la app (API access blocked). Hay que revisarlo en el panel de Meta.";
+  if (msg === '{"ok":false}') return "Instagram no respondió.";
+  return msg.length > 160 ? msg.slice(0, 160) + "…" : msg;
+}
+
 function waLink(phone: string | null, name: string | null) {
   let d = (phone ?? "").replace(/\D/g, "");
   if (d.length === 10 && /^(809|829|849)/.test(d)) d = "1" + d;
@@ -49,7 +59,11 @@ function waLink(phone: string | null, name: string | null) {
 export default function AdminApp({ leads, replies, bot, account, errors, bots }: Props) {
   const [tab, setTab] = useState<Tab>("resumen");
   useEffect(() => {
-    try { const t = localStorage.getItem("wd-admin-tab"); if (t && TABS.some(([k]) => k === t)) setTab(t as Tab); } catch {}
+    // ?tab=contactos (lo usan los avisos al celular) o la última pestaña abierta
+    const fromUrl = new URLSearchParams(window.location.search).get("tab");
+    let t = fromUrl;
+    if (!t) try { t = localStorage.getItem("wd-admin-tab"); } catch {}
+    if (t && TABS.some(([k]) => k === t)) setTab(t as Tab);
   }, []);
   const go = (t: Tab) => { setTab(t); try { localStorage.setItem("wd-admin-tab", t); } catch {} };
 
@@ -89,6 +103,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
               </p>
             </div>
           </div>
+          <PushCard />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Contactos nuevos" value={newLeads} onClick={() => go("contactos")} />
             <Stat label="Contactos en total" value={leads.length} onClick={() => go("contactos")} />
@@ -131,6 +146,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
               <Row k="Última revisión" v={ago(bot?.last_run ?? null)} />
               <Row k="Revisiones recientes (6 h)" v={String(bot?.runs_24h ?? 0)} />
               <Row k="Fallos recientes (6 h)" v={String(bot?.fails_24h ?? 0)} />
+              {!botOk && bot?.last_error && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Último error: {botError(bot.last_error)}</p>}
               <Row k="Cuenta" v={account.ok ? `@${account.username}` : "sin conexión"} />
               <Row k="Publicaciones" v={String(account.media_count ?? "—")} />
               <p className="mt-3 text-sm text-ink-soft">Revisa los comentarios de tus 10 publicaciones más recientes cada minuto.</p>

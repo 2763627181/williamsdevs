@@ -4,7 +4,7 @@ export const WHATSAPP = "18498620269";
 export const WHATSAPP_LABEL = "+1 (849) 862-0269";
 
 const es = {
-  nav: { services: "Servicios", agents: "Agentes IA", flows: "Automatizaciones", demos: "Demos", contact: "Contacto", cta: "Escríbenos" },
+  nav: { services: "Servicios", agents: "Agentes IA", flows: "Automatizaciones", demos: "Demos", projects: "Proyectos", contact: "Contacto", cta: "Escríbenos" },
   hero: {
     title1: "Tecnología que hace crecer",
     rotate: ["tu barbería", "tu salón", "tus préstamos", "tu tienda", "tu negocio"],
@@ -62,6 +62,18 @@ const es = {
     deploy: ["Construyendo…", "Subiendo a la nube…", "Tu sistema está en vivo 🚀"],
   },
   demos: { title: "Míralos funcionando", sub: "Toca cada sistema para verlo en acción.", tabs: ["Barbería", "Salón", "Préstamos", "Facturación"] },
+  projects: {
+    title: "Proyectos reales",
+    sub: "Negocios de RD y Estados Unidos que ya venden con su web. Toca cualquiera para verla en vivo.",
+    live: "Ver en vivo",
+    items: [
+      { kind: "Salón de belleza en Santo Domingo", desc: "Reservas en línea, servicios con precios y la galería del salón." },
+      { kind: "Pagos y puntos de venta en Rochester, Nueva York", desc: "Web corporativa en inglés con sus soluciones POS y la solicitud para clientes nuevos." },
+      { kind: "Jardinería y paisajismo en St. Petersburg, Florida", desc: "Sus servicios y un formulario para pedir cotización gratis." },
+      { kind: "Restaurante con delivery en República Dominicana", desc: "El menú completo y pedidos directo por WhatsApp desde cada plato." },
+      { kind: "Portal inmobiliario en República Dominicana", desc: "Propiedades para comprar y alquilar, mapa, proyectos nuevos y calculadora de hipoteca." },
+    ],
+  },
   videos: { title: "Mira nuestros videos" },
   process: {
     title: "De la idea a tu sistema funcionando",
@@ -79,7 +91,7 @@ const es = {
 };
 
 const en: typeof es = {
-  nav: { services: "Services", agents: "AI Agents", flows: "Automations", demos: "Demos", contact: "Contact", cta: "Message us" },
+  nav: { services: "Services", agents: "AI Agents", flows: "Automations", demos: "Demos", projects: "Projects", contact: "Contact", cta: "Message us" },
   hero: {
     title1: "Technology that grows",
     rotate: ["your barbershop", "your salon", "your lending", "your store", "your business"],
@@ -137,6 +149,18 @@ const en: typeof es = {
     deploy: ["Building…", "Uploading to the cloud…", "Your system is live 🚀"],
   },
   demos: { title: "See them working", sub: "Tap each system to see it in action.", tabs: ["Barbershop", "Salon", "Lending", "Invoicing"] },
+  projects: {
+    title: "Real projects",
+    sub: "Businesses in the DR and the US already selling with their website. Tap any of them to see it live.",
+    live: "See it live",
+    items: [
+      { kind: "Beauty salon in Santo Domingo", desc: "Online booking, services with prices and the salon gallery." },
+      { kind: "Payments and point of sale in Rochester, New York", desc: "Corporate site with their POS solutions and the new-client application." },
+      { kind: "Lawn care and landscaping in St. Petersburg, Florida", desc: "Their services and a form to request a free estimate." },
+      { kind: "Restaurant with delivery in the Dominican Republic", desc: "The full menu, with orders sent straight to WhatsApp from every dish." },
+      { kind: "Real estate portal in the Dominican Republic", desc: "Homes to buy and rent, a map, new developments and a mortgage calculator." },
+    ],
+  },
   videos: { title: "Watch our videos" },
   process: {
     title: "From idea to a working system",

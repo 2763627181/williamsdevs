@@ -2,6 +2,7 @@
  * Diagnóstico de la conexión con Instagram (protegido con IG_VERIFY_TOKEN).
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN            → revisa token, cuenta, página y suscripciones
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&subscribe=1 → además suscribe la cuenta a los webhooks
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&convos=1    → prueba si se pueden leer las conversaciones de DM
  * Nunca devuelve tokens.
  */
 export const runtime = "nodejs";
@@ -56,6 +57,30 @@ export async function GET(req: Request) {
     out.testDmIg = await post(`${id}/messages`, body(PRIVATE_MESSAGE));
     if ((out.testDmIg as { status: number }).status !== 200 && page?.access_token) out.testDmPage = await post(`${page.id}/messages`, body(PRIVATE_MESSAGE), page.access_token);
     out.testReply = await post(`${test}/replies`, { message: "¡Te escribí por mensaje privado! 📩" });
+  }
+  if (params.get("convos") === "1") {
+    // Solo datos mínimos: quién escribió, cuándo y el inicio del mensaje
+    type Msg = { id: string; created_time?: string; from?: { id?: string; username?: string }; message?: string };
+    type Convo = { id: string; updated_time?: string; participants?: { data?: { id?: string; username?: string }[] }; messages?: { data?: Msg[] } };
+    const brief = (r: { status: number; body: unknown }) => {
+      const data = (r.body as { data?: Convo[] })?.data;
+      if (!Array.isArray(data)) return { status: r.status, error: JSON.stringify(r.body).slice(0, 600) };
+      return {
+        status: r.status,
+        count: data.length,
+        sample: data.slice(0, 3).map(c => ({
+          id: c.id, updated: c.updated_time,
+          participants: c.participants?.data?.map(p => p.username ?? p.id),
+          messages: c.messages?.data?.map(m => ({ id: m.id.slice(0, 12), at: m.created_time, from: m.from?.username ?? m.from?.id, text: (m.message ?? "").slice(0, 40) })),
+        })),
+      };
+    };
+    const fields = "id,updated_time,participants,messages.limit(4){id,created_time,from,message}";
+    out.convosIg = brief(await call(host, `${id}/conversations?platform=instagram&fields=${fields}&limit=3`));
+    if (page) {
+      out.convosPageSystemToken = brief(await call(host, `${page.id}/conversations?platform=instagram&fields=${fields}&limit=3`));
+      if (page.access_token) out.convosPageToken = brief(await call(host, `${page.id}/conversations?platform=instagram&fields=${fields}&limit=3`, page.access_token));
+    }
   }
   out.subscribedIg = await call(host, `${id}/subscribed_apps`);
   if (page?.access_token) out.subscribedPage = await call(host, `${page.id}/subscribed_apps`, page.access_token);

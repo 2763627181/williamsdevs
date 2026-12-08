@@ -1,15 +1,27 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { I18nProvider } from "@/components/I18n";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
+
+const shareTitle = "WilliamsDevs — Tecnología que hace crecer tu negocio";
+const shareText = "Páginas web, sistemas y agentes de IA que atienden a tus clientes mientras tú trabajas. RD, EE. UU. y España.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "WilliamsDevs — Páginas web, sistemas y agentes de IA",
   description: "Páginas web, sistemas para barberías, salones y préstamos, facturación electrónica e-CF y agentes de IA que atienden a tus clientes 24/7. RD, EE. UU. y España.",
+  alternates: { canonical: "/" },
+  // Vista previa al compartir el link (WhatsApp, Instagram, Facebook, X)
   openGraph: {
-    title: "WilliamsDevs — Webs, sistemas y agentes de IA",
-    description: "Tecnología que hace crecer tu negocio. CEO: Joshua Steven Williams.",
     type: "website",
+    url: SITE_URL,
+    siteName: "WilliamsDevs",
+    locale: "es_DO",
+    title: shareTitle,
+    description: shareText,
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, type: "image/jpeg", alt: "WilliamsDevs: tecnología que hace crecer tu negocio, con Bit, el robot de la marca" }],
   },
+  twitter: { card: "summary_large_image", title: shareTitle, description: shareText, images: [OG_IMAGE] },
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };

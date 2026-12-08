@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkCredentials, COOKIE, isLoggedIn, newSessionValue, rpc } from "@/lib/admin";
+import { notify } from "@/lib/push";
 
 export async function login(_prev: { error?: string; user?: string } | undefined, form: FormData) {
   const user = String(form.get("user") ?? ""), pass = String(form.get("pass") ?? "");
@@ -33,4 +34,32 @@ export async function updateLead(_prev: { ok?: boolean; error?: string } | undef
   } catch {
     return { error: "No se pudo guardar. Intenta de nuevo." };
   }
+}
+
+/** Guarda el celular que activó los avisos (la suscripción push del navegador). */
+export async function savePushSubscription(sub: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, device: string) {
+  if (!(await isLoggedIn())) return { ok: false };
+  const { endpoint, keys } = sub ?? {};
+  if (!endpoint?.startsWith("https://") || !keys?.p256dh || !keys?.auth) return { ok: false };
+  try {
+    await rpc("admin_push_save", { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth, p_device: String(device).slice(0, 200) });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function removePushSubscription(endpoint: string) {
+  if (!(await isLoggedIn())) return { ok: false };
+  try {
+    await rpc("admin_push_delete", { p_endpoint: endpoint });
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function sendTestPush() {
+  if (!(await isLoggedIn())) return { sent: 0, total: 0 };
+  return notify({ title: "Avisos activados ✅", body: "Así te van a llegar los contactos nuevos de la web y de Instagram.", url: "/admin", tag: "prueba" });
 }

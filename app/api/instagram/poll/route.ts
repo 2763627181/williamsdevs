@@ -1,6 +1,7 @@
 import { graph, handleComment } from "@/lib/igBot";
 import { knownIds } from "@/lib/igLog";
 import { MAX_AGE_DAYS, shouldRespond } from "@/lib/instagram";
+import { notify } from "@/lib/push";
 
 /**
  * Plan B mientras Meta no envía los webhooks de comentarios: revisa los comentarios recientes de @williamsdevs_
@@ -26,7 +27,15 @@ export async function GET(req: Request) {
   const started = Date.now();
 
   const res = await graph(`${me}/media?fields=id,comments.limit(50){id,text,username,timestamp,from,replies{username}}&limit=10`);
-  if (!res.ok) return Response.json({ ok: false }, { status: 502 });
+  if (!res.ok) {
+    const error = String(res.body?.error?.message ?? "Instagram no respondió");
+    // Aviso al celular, máximo uno cada 6 horas mientras siga fallando
+    await notify(
+      { title: "El bot de Instagram está detenido", body: /access blocked/i.test(error) ? "Meta bloqueó el acceso de la app. Abre el panel para ver qué hacer." : `Instagram respondió con error: ${error}`, url: "/admin?tab=instagram", tag: "bot" },
+      { key: "ig_api", minutes: 360 },
+    ).catch(() => {});
+    return Response.json({ ok: false, error }, { status: 502 });
+  }
   const myName = (await graph(`${me}?fields=username`)).body?.username as string | undefined;
 
   const time = (c: Comment) => (c.timestamp ? new Date(c.timestamp).getTime() : started);

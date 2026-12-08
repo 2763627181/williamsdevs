@@ -1,3 +1,6 @@
+import { after } from "next/server";
+import { notify } from "@/lib/push";
+
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY;
 
@@ -24,5 +27,17 @@ export async function POST(req: Request) {
     headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify(lead),
   });
+
+  // Aviso al celular de Joshua, después de responderle al visitante
+  if (r.ok) after(async () => {
+    const what = `${lead.service ?? ""}${lead.business ? ` (${lead.business})` : ""}`.trim();
+    await notify({
+      title: "Nuevo contacto en la web",
+      body: `${lead.name}${what ? ` — ${what}` : ""}. Tel: ${lead.phone}`,
+      url: "/admin?tab=contactos",
+      tag: "lead",
+    }).catch(e => console.error("[lead] aviso", e));
+  });
+
   return Response.json({ ok: r.ok }, { status: r.ok ? 200 : 502 });
 }

@@ -113,9 +113,17 @@ function Invoice({ en }: { en: boolean }) {
   );
 }
 
+/** Claves de cada demo, en el mismo orden que las pestañas. */
+export const DEMO_KEYS = ["barberia", "salon", "prestamos", "facturacion"];
+
 export default function Demos() {
   const { t, lang } = useI18n();
   const [tab, setTab] = useState(0);
+  // Enlace directo a una demo: /?demo=barberia#demos (barberia, salon, prestamos, facturacion)
+  useEffect(() => {
+    const i = DEMO_KEYS.indexOf(new URLSearchParams(window.location.search).get("demo") ?? "");
+    if (i > 0) setTab(i);
+  }, []);
   const en = lang === "en";
   const views = [<Barber key="b" en={en} />, <Salon key="s" en={en} />, <Loans key="l" en={en} />, <Invoice key="i" en={en} />];
   const urls = ["dylan-barbershop.app", "studio-bella.app", "prestamos-panel.app", "facturacion-ecf.app"];

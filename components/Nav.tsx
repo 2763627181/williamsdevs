@@ -13,17 +13,17 @@ export default function Nav() {
     on(); window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, []);
-  const links: [string, string][] = [["#servicios", t.nav.services], ["#agentes", t.nav.agents], ["#automatizaciones", t.nav.flows], ["#demos", t.nav.demos], ["#contacto", t.nav.contact]];
+  const links: [string, string][] = [["#servicios", t.nav.services], ["#agentes", t.nav.agents], ["#automatizaciones", t.nav.flows], ["#demos", t.nav.demos], ["#proyectos", t.nav.projects], ["#contacto", t.nav.contact]];
 
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${scrolled || open ? "border-b border-line bg-white/85 backdrop-blur-xl" : ""}`}>
       <nav className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
         <a href="#inicio" className="flex items-center gap-2.5 text-ink">
           <Logo className="text-2xl" />
-          <span className="hidden font-display text-lg font-bold min-[380px]:inline">WilliamsDevs</span>
+          <span className="hidden font-display text-lg font-bold min-[380px]:inline lg:hidden xl:inline">WilliamsDevs</span>
         </a>
-        <div className="hidden items-center gap-7 lg:flex">
-          {links.map(([h, l]) => <a key={h} href={h} className="text-[15px] font-medium text-ink-soft transition hover:text-ink">{l}</a>)}
+        <div className="hidden items-center gap-5 lg:flex xl:gap-7">
+          {links.map(([h, l]) => <a key={h} href={h} className="whitespace-nowrap text-[15px] font-medium text-ink-soft transition hover:text-ink">{l}</a>)}
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => setLang(lang === "es" ? "en" : "es")} aria-label={lang === "es" ? "Switch to English" : "Cambiar a español"}
