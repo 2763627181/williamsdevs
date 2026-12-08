@@ -38,14 +38,40 @@ function validSignature(raw: string, header: string | null) {
 type CommentValue = { id: string; text?: string; from?: { id: string; username?: string }; parent_id?: string };
 type Payload = { object?: string; entry?: { id: string; changes?: { field: string; value: CommentValue }[] }[] };
 
-async function graph(path: string, body: Record<string, unknown>) {
+async function graph(path: string, body: Record<string, unknown>, token = process.env.IG_ACCESS_TOKEN) {
   const r = await fetch(`https://${host()}/${VERSION}/${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(body),
   });
   if (!r.ok) console.error("[instagram]", path, r.status, await r.text());
   return r.ok;
+}
+
+/**
+ * Con graph.facebook.com los mensajes se envían desde la página de Facebook unida al Instagram,
+ * con el token de esa página (se obtiene del token del usuario del sistema y se guarda en memoria).
+ */
+let pageCache: { id: string; token: string } | null = null;
+async function getPage() {
+  if (pageCache) return pageCache;
+  const r = await fetch(`https://graph.facebook.com/${VERSION}/me/accounts?fields=id,access_token,instagram_business_account`, {
+    headers: { Authorization: `Bearer ${process.env.IG_ACCESS_TOKEN}` }, cache: "no-store",
+  });
+  if (!r.ok) { console.error("[instagram] me/accounts", r.status, await r.text()); return null; }
+  const data = (await r.json()) as { data?: { id: string; access_token?: string; instagram_business_account?: { id: string } }[] };
+  const page = data.data?.find(p => p.instagram_business_account?.id === process.env.IG_USER_ID && p.access_token);
+  if (page?.access_token) pageCache = { id: page.id, token: page.access_token };
+  return pageCache;
+}
+
+async function sendPrivateReply(commentId: string, text: string) {
+  const body = { recipient: { comment_id: commentId }, message: { text } };
+  if (host() === "graph.facebook.com") {
+    const page = await getPage();
+    if (page && (await graph(`${page.id}/messages`, body, page.token))) return true;
+  }
+  return graph(`${process.env.IG_USER_ID}/messages`, body);
 }
 
 async function handleComment(c: CommentValue) {
@@ -55,7 +81,7 @@ async function handleComment(c: CommentValue) {
   if (!matchesKeyword(c.text)) return;
 
   // 1) DM privado (Instagram permite uno por comentario, dentro de 7 días)
-  await graph(`${me}/messages`, { recipient: { comment_id: c.id }, message: { text: PRIVATE_MESSAGE } });
+  await sendPrivateReply(c.id, PRIVATE_MESSAGE);
   // 2) Respuesta pública debajo del comentario
   await graph(`${c.id}/replies`, { message: pick(PUBLIC_REPLIES) });
   console.log("[instagram] respondido a @%s", c.from.username ?? c.from.id);
