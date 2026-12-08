@@ -4,7 +4,7 @@ import Bit from "@/components/Bit";
 import { Icon, Logo } from "@/components/ui";
 import type { BotStatus, IgAccount, IgReply, Lead } from "@/lib/admin";
 import { logout, updateLead } from "./actions";
-import PushCard from "./PushCard";
+import PushCard, { PushToast } from "./PushCard";
 
 type Props = {
   leads: Lead[];
@@ -73,6 +73,7 @@ export default function AdminApp({ leads, replies, bot, account, errors, bots }:
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+      <PushToast />
       <header className="flex items-center justify-between gap-3 py-5">
         <a href="/admin" className="flex items-center gap-2.5"><Logo className="text-2xl" /><span className="font-display text-lg font-bold">Panel</span></a>
         <div className="flex items-center gap-2">

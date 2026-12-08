@@ -20,6 +20,31 @@ function deviceName() {
   return `${kind}, activado el ${new Date().toLocaleDateString("es-DO")}`;
 }
 
+/** Muestra dentro del panel el aviso que llega mientras el panel está abierto (el iPhone no lo enseña como notificación). */
+export function PushToast() {
+  const [msg, setMsg] = useState<{ title: string; body: string; url?: string } | null>(null);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type !== "push") return;
+      setMsg(e.data);
+      clearTimeout(timer);
+      timer = setTimeout(() => setMsg(null), 7000);
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => { navigator.serviceWorker.removeEventListener("message", onMessage); clearTimeout(timer); };
+  }, []);
+  if (!msg) return null;
+  return (
+    <a href={msg.url || "/admin"} role="status" onClick={() => setMsg(null)}
+      className="fixed inset-x-4 top-4 z-50 mx-auto block max-w-md rounded-2xl bg-ink p-4 text-white shadow-[0_20px_50px_-15px_rgb(11_27_58/.6)]">
+      <b className="block">{msg.title}</b>
+      <span className="mt-0.5 block text-sm text-white/85">{msg.body}</span>
+    </a>
+  );
+}
+
 export default function PushCard() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
@@ -72,8 +97,8 @@ export default function PushCard() {
 
   async function test() {
     setBusy(true);
-    const r = await sendTestPush().catch(() => ({ sent: 0 }));
-    setNote(r.sent ? "Aviso enviado. Debe llegarte en segundos." : "No se pudo enviar el aviso.");
+    const r = await sendTestPush().catch(() => ({ sent: 0, total: 0 }));
+    setNote(r.sent ? `Aviso enviado a ${r.sent} ${r.sent === 1 ? "celular" : "celulares"}. En el que tienes el panel abierto sale aquí arriba, no como notificación.` : "No se pudo enviar el aviso.");
     setBusy(false);
   }
 

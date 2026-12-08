@@ -11,15 +11,21 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
+  const title = data.title || "WilliamsDevs";
   event.waitUntil(
-    self.registration.showNotification(data.title || "WilliamsDevs", {
-      body: data.body || "",
-      icon: "/api/icon/192",
-      badge: "/api/icon/96?badge=1",
-      tag: data.tag,
-      renotify: Boolean(data.tag),
-      data: { url: data.url || "/admin" },
-    })
+    (async () => {
+      // El iPhone no muestra el aviso de la app que tienes abierta: se lo pasamos al panel para que lo enseñe adentro
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of windows) if (w.visibilityState === "visible") w.postMessage({ type: "push", title, body: data.body || "", url: data.url });
+      await self.registration.showNotification(title, {
+        body: data.body || "",
+        icon: "/api/icon/192",
+        badge: "/api/icon/96?badge=1",
+        tag: data.tag,
+        renotify: Boolean(data.tag),
+        data: { url: data.url || "/admin" },
+      });
+    })()
   );
 });
 
