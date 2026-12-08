@@ -12,13 +12,10 @@ export const PUBLIC_REPLIES = [
 
 /** Mensaje privado (DM) que recibe la persona que comentó. */
 export const PRIVATE_MESSAGE =
-  "¡Hola! 👋 Gracias por escribir a WilliamsDevs.\n\n" +
-  "Hacemos páginas web, sistemas para negocios (barberías, salones, préstamos, facturación e-CF) y agentes de IA que atienden a tus clientes 24/7.\n\n" +
-  "Cuéntame: ¿qué tipo de negocio tienes y qué te gustaría mejorar? 🚀\n\n" +
-  "También puedes escribirnos por WhatsApp: wa.me/18498620269\n" +
-  "Mira nuestros sistemas aquí: williamsdevs.vercel.app";
+  "¡Hola! 👋 Mi nombre es Joshua Williams.\n\n" +
+  "¿Qué tipo de negocio tienes? Te realizamos una demo de cómo quedaría un sistema personalizado para tu negocio. 🚀";
 
-const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function matchesKeyword(text: string | undefined): boolean {
   if (!text) return false;
