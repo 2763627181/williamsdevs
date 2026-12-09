@@ -155,8 +155,14 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   const page = await pageAccess();
   if (!page) return fail("No se pudo acceder a la página de Facebook conectada a Instagram.");
 
-  const fields = "id,updated_time,participants,messages.limit(20){id,created_time,from,message,attachments,shares,story,is_unsupported}";
-  const r = await graph(`${page.id}/conversations?platform=instagram&fields=${fields}&limit=25`, undefined, page.token);
+  // Instagram a veces responde "Please reduce the amount of data" cuando hay muchas conversaciones con fotos o videos:
+  // entonces se pide menos (menos conversaciones y menos mensajes por conversación) hasta que conteste.
+  let r: Awaited<ReturnType<typeof graph>> = { ok: false, body: null } as Awaited<ReturnType<typeof graph>>;
+  for (const [convos, msgs] of [[25, 20], [12, 12], [6, 8], [3, 6]]) {
+    const fields = `id,updated_time,participants,messages.limit(${msgs}){id,created_time,from,message,attachments,shares,story,is_unsupported}`;
+    r = await graph(`${page.id}/conversations?platform=instagram&fields=${fields}&limit=${convos}`, undefined, page.token);
+    if (r.ok || !/reduce the amount of data/i.test(String(r.body?.error?.message ?? ""))) break;
+  }
   if (!r.ok) {
     pageCache = null;
     return fail(`Instagram no dejó leer los mensajes: ${String(r.body?.error?.message ?? "sin respuesta")}`);
