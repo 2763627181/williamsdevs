@@ -10,7 +10,7 @@ const shareText = "Páginas web, sistemas y agentes de IA que atienden a tus cli
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "WilliamsDevs — Páginas web, sistemas y agentes de IA",
-  description: "Páginas web, sistemas para barberías, salones y préstamos, facturación electrónica e-CF y agentes de IA que atienden a tus clientes 24/7. RD, EE. UU. y España.",
+  description: "Páginas web, sistemas a la medida y agentes de IA que atienden a tus clientes 24/7. Para barberías, salones, préstamos y más en República Dominicana, EE. UU. y España.",
   alternates: { canonical: "/" },
   // Vista previa al compartir el link (WhatsApp, Instagram, Facebook, X)
   openGraph: {
