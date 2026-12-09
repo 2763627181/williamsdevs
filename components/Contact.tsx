@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@vercel/analytics";
 import { useState, type FormEvent } from "react";
 import { useI18n } from "./I18n";
 import { Icon } from "./ui";
@@ -18,6 +19,7 @@ export default function Contact() {
       const r = await fetch("/api/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, lang }) });
       if (!r.ok) throw new Error();
       setState("ok"); form.reset();
+      track("Formulario enviado");
     } catch { setState("err"); }
   }
 

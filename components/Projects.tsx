@@ -37,7 +37,7 @@ export default function Projects() {
 function Project({ slug, name, url, kind, desc, live, featured }: { slug: string; name: string; url: string; kind: string; desc: string; live: string; featured: boolean }) {
   const host = url.replace(/^https?:\/\//, "");
   return (
-    <a href={url} target="_blank" rel="noopener"
+    <a href={url} target="_blank" rel="noopener" data-track="Proyecto" data-track-info={slug}
       className={`group grid gap-6 focus-visible:outline-offset-8 ${featured ? "md:col-span-2 lg:grid-cols-[.8fr_2fr] lg:items-center lg:gap-14" : ""}`}>
       {/* Pantallas: la web en computadora y, encima, cómo se ve en el celular */}
       <div className={`relative pb-7 pr-7 sm:pb-9 sm:pr-10 ${featured ? "lg:order-2" : ""}`}>

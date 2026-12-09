@@ -136,7 +136,7 @@ export default function Demos() {
         </div>
         <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="tablist">
           {t.demos.tabs.map((l, i) => (
-            <button key={l} role="tab" aria-selected={tab === i} onClick={() => setTab(i)}
+            <button key={l} role="tab" aria-selected={tab === i} onClick={() => setTab(i)} data-track="Demo" data-track-info={DEMO_KEYS[i]}
               className={`relative flex-none rounded-full border-2 px-5 py-2.5 text-sm font-bold transition ${tab === i ? "border-ink text-white" : "border-line bg-white text-ink hover:border-ink"}`}>
               {tab === i && <motion.span layoutId="tabpill" className="absolute inset-[-2px] rounded-full bg-ink" transition={{ type: "spring", stiffness: 300, damping: 30 }} />}
               <span className="relative">{l}</span>

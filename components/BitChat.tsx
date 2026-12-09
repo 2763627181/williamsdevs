@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@vercel/analytics";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { WHATSAPP, WHATSAPP_LABEL } from "@/lib/dict";
@@ -42,6 +43,7 @@ export default function BitChat() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const wrote = useRef(false);
 
   // Conversación guardada en este navegador
   useEffect(() => {
@@ -73,6 +75,7 @@ export default function BitChat() {
   useEffect(() => {
     if (!open) return;
     dismissHint();
+    track("Abrió Bit");
     const small = window.matchMedia("(max-width: 639px)").matches;
     const prev = document.documentElement.style.overflow;
     if (small) document.documentElement.style.overflow = "hidden";
@@ -98,6 +101,7 @@ export default function BitChat() {
     const text = raw.trim().slice(0, MAX);
     if (!text || busy || !id) return;
     const typing = document.activeElement === inputRef.current;
+    if (!wrote.current) { wrote.current = true; track("Escribió a Bit"); }
     setMsgs(m => [...m, { role: "user", text }]);
     setInput("");
     setBusy(true);

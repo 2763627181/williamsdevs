@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { I18nProvider } from "@/components/I18n";
+import SiteAnalytics from "@/components/SiteAnalytics";
 import { OG_IMAGE, SITE_URL } from "@/lib/site";
 
 const shareTitle = "WilliamsDevs — Tecnología que hace crecer tu negocio";
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans">
         <I18nProvider>{children}</I18nProvider>
+        <SiteAnalytics />
       </body>
     </html>
   );
