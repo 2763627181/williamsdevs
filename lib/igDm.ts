@@ -49,6 +49,9 @@ type Page = { id: string; token: string };
 
 export type DmReport = { user: string; action: string; messages?: string[]; decision?: Decision };
 
+/** Si la IA no respondió en esta revisión (sin créditos, caída…): se anota y se te avisa. */
+let aiFailure: string | null = null;
+
 /* ---------- Acceso a la página de Facebook (las conversaciones se leen con su token) ---------- */
 
 let pageCache: (Page & { at: number }) | null = null;
@@ -170,6 +173,7 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   const byId = new Map((rows.data ?? []).map(t => [t.igsid, t]));
 
   let handled = 0;
+  aiFailure = null;
   for (const { c, user } of convos) {
     if (handled >= DM_RULES.maxPerRun || Date.now() + DM_RULES.perThreadMs > deadline) break;
     try {
@@ -180,7 +184,11 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
       done.push({ user: user.username ?? user.id, action: `error: ${e instanceof Error ? e.message : e}` });
     }
   }
-  if (!opts.dry) await dbCall("admin_dm_ran", { p_error: null });
+  if (!opts.dry) {
+    const aiError = aiFailure ? "La IA no respondió y el bot usó respuestas básicas. Revisa los créditos de AI Gateway en Vercel." : null;
+    await dbCall("admin_dm_ran", { p_error: aiError });
+    if (aiError) await notify({ title: "La IA del bot de mensajes no responde", body: "El bot sigue con respuestas básicas. Revisa los créditos de AI Gateway en Vercel.", url: "/admin?tab=instagram", tag: "bot-dm" }, { key: "ig_ai", minutes: 360 }).catch(() => {});
+  }
   for (const d of done) console.log("[ig-dm] @%s → %s", d.user, d.action);
   return { ok: true, done };
 }
@@ -272,6 +280,7 @@ async function handleThread(c: IgConvo, user: { id: string; username?: string },
   }
 
   const decision = await decide({ ...ctxBase, mode: "responder", pending: fresh.map(m => describe(m)!) });
+  if (decision.via === "reglas" && decision.error) aiFailure = decision.error;
   // El número ya viene revisado: solo vale si la persona lo escribió (lib/igAi.ts)
   const phone = !row?.phone && phoneDigits(decision.phone) ? decision.phone : null;
   const bubbles = decision.messages;

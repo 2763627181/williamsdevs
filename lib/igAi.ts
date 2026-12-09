@@ -10,8 +10,12 @@ import { PRIVATE_MESSAGE } from "./instagram";
  * Si la IA falla, responde con reglas simples (fallbackDecision).
  */
 
-/** Modelos que escriben, en orden: si el primero falla, se usa el siguiente. Se pagan con los créditos de AI Gateway. */
-export const DM_MODELS = ["anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5"];
+/**
+ * Modelos que escriben, en orden: si el primero falla, se usa el siguiente.
+ * GLM 5.3 entra en el Token Pass del equipo (crédito prepagado); Claude se paga con los créditos normales de AI Gateway.
+ * Los cuatro se probaron con las mismas conversaciones (check?compare=…) y todos responden bien y con honestidad.
+ */
+export const DM_MODELS = ["zai/glm-5.3", "anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5"];
 
 export type ChatLine = { from: "cliente" | "nosotros"; text: string; at?: string };
 
