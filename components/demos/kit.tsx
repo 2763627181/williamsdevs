@@ -95,6 +95,7 @@ export type Theme = {
   heading: string;   // clases de los títulos grandes (letra, peso, mayúsculas…)
   titleSize?: string; // tamaño del título (por defecto text-[44px] sm:text-[64px])
   ctaSize?: string;   // tamaño del título final (por defecto text-[36px] sm:text-[48px])
+  tab?: string;       // color de las pestañas del celular (por defecto el del texto; útil en fondos oscuros)
 };
 
 const WA_GREEN = "#1f7a4d";
@@ -131,8 +132,8 @@ export function DemoShell({ id, t, theme, view, setView, stage, alert, client, o
             <div className="grid grid-cols-2 rounded-2xl bg-white p-1" role="tablist">
               {(["client", "owner"] as const).map(v => (
                 <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                  className="relative rounded-xl py-2.5 text-[15px] font-bold transition" style={{ color: view === v ? "#fff" : theme.ink }}>
-                  {view === v && <motion.span layoutId={`${id}-tab`} className="absolute inset-0 rounded-xl" style={{ background: theme.ink }} transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
+                  className="relative rounded-xl py-2.5 text-[15px] font-bold transition" style={{ color: view === v ? "#fff" : (theme.tab ?? theme.ink) }}>
+                  {view === v && <motion.span layoutId={`${id}-tab`} className="absolute inset-0 rounded-xl" style={{ background: theme.tab ?? theme.ink }} transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
                   <span className="relative">{v === "client" ? t.tabClient : t.tabOwner}</span>
                   {v === "owner" && alert && view !== "owner" && <span className="absolute right-3 top-2 h-2.5 w-2.5 rounded-full" style={{ background: theme.dot }} />}
                 </button>

@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { useI18n } from "./I18n";
 import { Icon, SectionHead } from "./ui";
+import { DEMOS12 } from "@/lib/demos12";
+import { Glyph } from "./demos/glyphs";
 
 /**
  * Demos completas: cada tarjeta lleva a su página (/demo/…), que funciona de verdad y se puede mandar por link.
@@ -20,7 +22,7 @@ const LOOK: Record<(typeof DEMO_KEYS)[number], { bg: string; strip: string }> = 
 };
 
 export default function Demos() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <section id="demos" className="relative bg-paper py-24 sm:py-32">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -51,6 +53,28 @@ export default function Demos() {
               </Link>
             );
           })}
+        </div>
+
+        <div className="mt-16">
+          <h3 className="font-display text-[26px] font-bold tracking-tight sm:text-[32px]">{t.demos.more}</h3>
+          <p className="mt-1 text-ink-soft">{t.demos.moreSub}</p>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {DEMOS12.map(d => {
+              const first = d.type === "store" ? d.products[0].i : d.items[0].i;
+              return (
+                <Link key={d.slug} href={`/demo/${d.slug}`} data-track="Demo" data-track-info={d.slug}
+                  className="group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-[22px] p-4 transition hover:-translate-y-1 sm:p-5"
+                  style={{ background: d.look.brand, color: d.look.brandInk }}>
+                  <Glyph k={first} className="absolute -bottom-3 -right-3 h-24 w-24 opacity-20 transition group-hover:rotate-6 group-hover:opacity-30" stroke={1.5} />
+                  <span className="relative text-xs font-semibold opacity-75">{d.name}</span>
+                  <span className="relative">
+                    <span className="block font-display text-[20px] font-bold leading-tight sm:text-[22px]">{lang === "en" ? d.kind_en : d.kind_es}</span>
+                    <span className="mt-1 inline-flex items-center gap-1 text-sm font-bold opacity-90 transition group-hover:gap-2">{t.demos.try}<Icon name="arrow" className="h-3.5 w-3.5" /></span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

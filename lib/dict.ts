@@ -64,7 +64,7 @@ const es = {
   demos: {
     title: "Pruébalos como si fueran tuyos",
     sub: "Cada demo funciona de verdad: haz una cita, cobra un préstamo o emite una factura, y mira lo que ve el dueño al instante.",
-    try: "Probar la demo",
+    try: "Probar la demo", more: "Más demos por tipo de negocio", moreSub: "Tiendas, servicios y reservas: cada una funciona de verdad.",
     items: [
       ["Barbería", "Tus clientes reservan solos", "Citas en línea, recordatorio por WhatsApp y tarjeta de sellos."],
       ["Salón de belleza", "Reservas con depósito", "Varias estilistas, servicios combinados y la ficha de cada clienta."],
@@ -170,7 +170,7 @@ const en: typeof es = {
   demos: {
     title: "Try them as if they were yours",
     sub: "Every demo really works: book an appointment, collect a loan payment or issue an invoice, and see what the owner sees right away.",
-    try: "Try the demo",
+    try: "Try the demo", more: "More demos by type of business", moreSub: "Stores, services and bookings: each one really works.",
     items: [
       ["Barbershop", "Your clients book on their own", "Online booking, WhatsApp reminders and a stamp card."],
       ["Beauty salon", "Bookings with a deposit", "Several stylists, combined services and a card for each client."],
