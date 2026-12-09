@@ -75,3 +75,16 @@ export async function sendTestPush() {
   if (!(await isLoggedIn())) return { sent: 0, total: 0 };
   return notify({ title: "Avisos activados ✅", body: "Así te van a llegar los contactos nuevos de la web y de Instagram.", url: "/admin", tag: "prueba" });
 }
+
+/** Guarda los precios aproximados que pueden dar Bit y el bot de Instagram. */
+export async function savePriceGuide(_prev: { ok?: boolean; error?: string } | undefined, form: FormData) {
+  if (!(await isLoggedIn())) return { error: "Tu sesión terminó. Vuelve a entrar." };
+  const text = String(form.get("guide") ?? "").replace(/\r/g, "").slice(0, 4000);
+  try {
+    await rpc("admin_price_guide_set", { p_text: text });
+    revalidatePath("/admin");
+    return { ok: true };
+  } catch {
+    return { error: "No se pudo guardar. Intenta de nuevo." };
+  }
+}

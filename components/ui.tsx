@@ -32,6 +32,8 @@ const paths: Record<string, ReactNode> = {
   play: <path d="M7 4v16l13-8L7 4Z" />,
   ig: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17.5 6.5h.01" /></>,
   tt: <path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5M14 3c.5 2.8 2.4 4.6 5 5" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  refresh: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
 };
 
 export function Icon({ name, className = "h-6 w-6" }: { name: string; className?: string }) {

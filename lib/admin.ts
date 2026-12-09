@@ -103,3 +103,10 @@ export async function igAccount(): Promise<IgAccount> {
     return { ok: false };
   }
 }
+
+/** Una conversación del chat de la web con Bit (tabla web_chats). */
+export type WebChat = {
+  id: string; lang: string | null; messages: { role: "user" | "bot"; text: string; at?: string }[];
+  summary: string | null; business: string | null; name: string | null; phone: string | null;
+  user_msgs: number; off_topic: number; lead_id: string | null; created_at: string; updated_at: string;
+};

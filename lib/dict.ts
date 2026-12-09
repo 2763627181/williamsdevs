@@ -88,6 +88,15 @@ const es = {
     options: ["Página web", "Sistema para mi negocio", "Agente de IA", "Facturación e-CF", "Otro"],
   },
   footer: { privacy: "Política de privacidad", role: "CEO y fundador", rights: "Todos los derechos reservados.", tagline: "Webs, sistemas y agentes de IA para negocios que quieren crecer." },
+  bit: {
+    open: "Hablar con Bit", hint: "¿Tienes un negocio? Pregúntame 👋", hideHint: "Ocultar",
+    title: "Bit", sub: "Asistente virtual",
+    hello: "¡Hola! Soy Bit 👋 Te ayudo con páginas web, sistemas y agentes de IA para tu negocio. ¿Qué tipo de negocio tienes?",
+    chips: ["¿Cuánto cuesta una página web?", "Quiero un sistema para mi negocio", "¿Qué hace un agente de IA?"],
+    placeholder: "Escribe tu pregunta…", send: "Enviar", close: "Cerrar chat", reset: "Empezar de nuevo",
+    human: "¿Prefieres hablar con una persona?", wa: "Escríbenos por WhatsApp", typing: "Bit está escribiendo",
+    error: "Uy, no pude responder ahora 😅 Intenta de nuevo o escríbenos por WhatsApp.",
+  },
 };
 
 const en: typeof es = {
@@ -175,6 +184,15 @@ const en: typeof es = {
     options: ["Website", "System for my business", "AI agent", "E-invoicing", "Other"],
   },
   footer: { privacy: "Privacy policy", role: "CEO and founder", rights: "All rights reserved.", tagline: "Websites, systems and AI agents for businesses that want to grow." },
+  bit: {
+    open: "Chat with Bit", hint: "Got a business? Ask me 👋", hideHint: "Hide",
+    title: "Bit", sub: "Virtual assistant",
+    hello: "Hi! I'm Bit 👋 I can help with websites, systems and AI agents for your business. What kind of business do you have?",
+    chips: ["How much is a website?", "I want a system for my business", "What does an AI agent do?"],
+    placeholder: "Type your question…", send: "Send", close: "Close chat", reset: "Start over",
+    human: "Prefer to talk to a person?", wa: "Message us on WhatsApp", typing: "Bit is typing",
+    error: "Oops, I couldn't answer right now 😅 Try again or message us on WhatsApp.",
+  },
 };
 
 export const dict = { es, en };

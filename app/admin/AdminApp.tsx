@@ -2,8 +2,8 @@
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import Bit from "@/components/Bit";
 import { Icon, Logo } from "@/components/ui";
-import type { BotStatus, DmBot, DmState, DmThread, IgAccount, IgReply, Lead } from "@/lib/admin";
-import { logout, setDmBot, updateLead } from "./actions";
+import type { BotStatus, DmBot, DmState, DmThread, IgAccount, IgReply, Lead, WebChat } from "@/lib/admin";
+import { logout, savePriceGuide, setDmBot, updateLead } from "./actions";
 import PushCard, { PushToast } from "./PushCard";
 
 type Props = {
@@ -13,7 +13,9 @@ type Props = {
   account: IgAccount;
   threads: DmThread[];
   dmBot: DmBot | null;
-  errors: { leads: boolean; replies: boolean; threads: boolean };
+  chats: WebChat[];
+  priceGuide: string | null;
+  errors: { leads: boolean; replies: boolean; threads: boolean; chats: boolean };
   bots: { keywords: string[]; dm: string; publicReplies: string[]; thanks: string[]; dmDays: number; maxAgeDays: number };
 };
 
@@ -31,7 +33,7 @@ const IG_LEAD = "Instagram (bot)";
 /** Comentarios a los que el bot sí respondió (no cuenta los omitidos, los que respondiste tú ni los que están en proceso). */
 const isAnswered = (r: IgReply) => !!(r.dm_ok || r.reply_ok) && !/^(omitido|procesando|ya tenía)/.test(r.source ?? "");
 
-const TABS = [["resumen", "Resumen"], ["contactos", "Contactos"], ["instagram", "Instagram"], ["enlaces", "Enlaces"]] as const;
+const TABS = [["resumen", "Resumen"], ["contactos", "Contactos"], ["instagram", "Instagram"], ["chat", "Chat web"], ["enlaces", "Enlaces"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 const STATUS: Record<string, { label: string; cls: string }> = {
@@ -72,7 +74,7 @@ function waLink(phone: string | null, name: string | null, fromInstagram = false
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
 }
 
-export default function AdminApp({ leads, replies, bot, account, threads, dmBot, errors, bots }: Props) {
+export default function AdminApp({ leads, replies, bot, account, threads, dmBot, chats, priceGuide, errors, bots }: Props) {
   const [tab, setTab] = useState<Tab>("resumen");
   useEffect(() => {
     // ?tab=contactos (lo usan los avisos al celular) o la última pestaña abierta
@@ -153,6 +155,23 @@ export default function AdminApp({ leads, replies, bot, account, threads, dmBot,
       )}
 
       {tab === "contactos" && <Leads leads={leads} error={errors.leads} />}
+
+      {tab === "chat" && (
+        <section className="grid gap-5">
+          <PriceGuidePanel initial={priceGuide ?? ""} />
+          <Panel title={`Chat de la web con Bit (${chats.length})`}>
+            <p className="max-w-3xl text-[15px] text-ink-soft">
+              Bit flota en la esquina de la página y contesta dudas sobre lo que hacen. Solo habla de WilliamsDevs: si le piden tareas, recetas u otras cosas, responde que solo ayuda con eso,
+              y si alguien insiste 3 veces deja de usar la IA en esa conversación. Cuando alguien da su WhatsApp, queda en Contactos y te llega un aviso.
+            </p>
+            {errors.chats && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">No se pudieron cargar las conversaciones.</p>}
+            <div className="mt-2 divide-y divide-line">
+              {chats.map(c => <WebChatRow key={c.id} c={c} />)}
+            </div>
+            {chats.length === 0 && !errors.chats && <Empty text="Cuando alguien le escriba a Bit en la web, la conversación aparece aquí." />}
+          </Panel>
+        </section>
+      )}
 
       {tab === "instagram" && (
         <section className="grid gap-5">
@@ -284,7 +303,7 @@ function LeadCard({ lead: l }: { lead: Lead }) {
   const ig = l.service === IG_LEAD;
   const igUser = ig ? l.name?.match(/@([\w.]+)/)?.[1] ?? null : null;
   const igName = ig && l.name && !l.name.startsWith("@") ? l.name.split(" (@")[0] : null;
-  const wa = waLink(l.phone, ig ? igName : l.name, ig);
+  const wa = waLink(l.phone, ig ? igName : l.name === "Chat de la web" ? null : l.name, ig);
   return (
     <article className="rounded-[22px] border border-line bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -388,6 +407,61 @@ function Bubble({ who, children }: { who: "in" | "out"; children: React.ReactNod
   return who === "in"
     ? <p className="max-w-[85%] justify-self-start whitespace-pre-line break-words rounded-2xl rounded-tl-sm bg-paper px-3.5 py-2 text-[15px]">{children}</p>
     : <p className="max-w-[85%] justify-self-end whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-mist px-3.5 py-2 text-[15px]">{children}</p>;
+}
+
+/** Precios aproximados que pueden dar Bit y el bot de Instagram. */
+function PriceGuidePanel({ initial }: { initial: string }) {
+  const [state, action, pending] = useActionState(savePriceGuide, undefined);
+  return (
+    <Panel title="Precios que pueden dar los bots">
+      <p className="max-w-3xl text-[15px] text-ink-soft">
+        Bit (web) y el bot de Instagram usan estos precios como “desde” o “más o menos”, y siempre aclaran que el precio exacto lo das tú.
+        Si lo dejas vacío, dicen que depende del negocio y piden el WhatsApp. Escribe un precio por línea.
+      </p>
+      <form action={action} className="mt-3 grid gap-3">
+        <textarea name="guide" defaultValue={initial} rows={6} maxLength={4000}
+          placeholder={"Página web sencilla: desde RD$ …\nSistema de citas para barbería o salón: desde RD$ … + RD$ … al mes\nAgente de IA para WhatsApp: desde RD$ …"}
+          className="w-full rounded-xl border-2 border-line bg-white px-3.5 py-3 text-[15px] leading-relaxed outline-none focus:border-ink" />
+        <div className="flex flex-wrap items-center gap-3">
+          <button disabled={pending} className="btn btn-primary h-11 px-5 text-sm">{pending ? "Guardando…" : "Guardar precios"}</button>
+          {state?.ok && <span className="text-sm font-semibold text-emerald-700">Guardado. Los bots ya los usan.</span>}
+          {state?.error && <span className="text-sm font-semibold text-red-700">{state.error}</span>}
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+/** Una conversación del chat de la web. */
+function WebChatRow({ c }: { c: WebChat }) {
+  const [open, setOpen] = useState(false);
+  const firstUser = c.messages.find(m => m.role === "user")?.text;
+  const shown = open ? c.messages : c.messages.slice(-2);
+  const wa = waLink(c.phone, c.name, false);
+  return (
+    <div className="py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 font-semibold">
+          {c.name || c.business || (firstUser ? `“${firstUser.slice(0, 60)}${firstUser.length > 60 ? "…" : ""}”` : "Visitante")}
+          {c.name && c.business && <span className="ml-2 font-normal text-ink-soft">{c.business}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {c.phone && <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-semibold text-emerald-800">Dio su WhatsApp</span>}
+          {c.off_topic > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800">Fuera de tema ×{c.off_topic}</span>}
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">{c.user_msgs} {c.user_msgs === 1 ? "mensaje" : "mensajes"}</span>
+          <span className="text-ink-soft">{ago(c.updated_at)}</span>
+        </div>
+      </div>
+      {c.summary && <p className="mt-2 max-w-3xl text-sm text-ink-soft"><span className="font-semibold text-ink">Lo que sabe Bit:</span> {c.summary}</p>}
+      <div className="mt-3 grid gap-1.5">
+        {shown.map((m, i) => <Bubble key={i} who={m.role === "user" ? "in" : "out"}>{m.text}</Bubble>)}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {wa && <a href={wa} target="_blank" rel="noopener" className="btn h-9 bg-emerald-500 px-3.5 text-sm text-white hover:bg-emerald-600"><Icon name="wa" className="h-4 w-4" />WhatsApp {c.phone}</a>}
+        {c.messages.length > 2 && <button onClick={() => setOpen(!open)} className="btn btn-ghost h-9 px-3.5 text-sm">{open ? "Ver solo lo último" : `Ver conversación (${c.messages.length})`}</button>}
+      </div>
+    </div>
+  );
 }
 
 function Stat({ label, value, onClick }: { label: string; value: number | string; onClick: () => void }) {
