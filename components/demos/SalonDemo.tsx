@@ -43,7 +43,7 @@ const T = {
     tabClient: "Tu clienta", tabOwner: "Tú, la dueña", seeClient: "Lo que ve tu clienta", seeYou: "Lo que ves tú",
     place: "Piantini, Santo Domingo", open: "Abierto hasta las 7:00 p. m.",
     steps: ["Servicios", "Estilista", "Día y hora", "Depósito", "Lista"],
-    q0: "¿Qué te vas a hacer hoy?", q0sub: "Puedes elegir más de uno.", q1: "¿Quién te atiende?", q2: "¿Cuándo vienes?", q3: "Separa tu cita",
+    q0: "¿Qué te vas a hacer hoy?", q0sub: "Puedes elegir más de uno, hasta 4 horas por cita.", q1: "¿Quién te atiende?", q2: "¿Cuándo vienes?", q3: "Separa tu cita",
     cont: "Continuar", total: "Total", minutes: (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`),
     any: "La primera disponible", anySub: "Te asignamos la estilista libre", match: "Ideal para lo que elegiste",
     today: "Hoy", tomorrow: "Mañana", noSlots: "Ese día no hay espacio para todo lo que elegiste. Prueba otro día.",
@@ -76,7 +76,7 @@ const T = {
     tabClient: "Your client", tabOwner: "You, the owner", seeClient: "What your client sees", seeYou: "What you see",
     place: "Lawrence, MA", open: "Open until 7:00 PM",
     steps: ["Services", "Stylist", "Day and time", "Deposit", "Done"],
-    q0: "What are you getting today?", q0sub: "You can pick more than one.", q1: "Who will see you?", q2: "When are you coming?", q3: "Hold your appointment",
+    q0: "What are you getting today?", q0sub: "You can pick more than one, up to 4 hours per visit.", q1: "Who will see you?", q2: "When are you coming?", q3: "Hold your appointment",
     cont: "Continue", total: "Total", minutes: (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`),
     any: "First available", anySub: "We assign the free stylist", match: "Great for what you picked",
     today: "Today", tomorrow: "Tomorrow", noSlots: "There's no room that day for everything you picked. Try another day.",
@@ -112,8 +112,9 @@ const hash = (...n: number[]) => {
   for (const x of n) { h ^= x; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; }
   return h >>> 0;
 };
-/** De 2:00 a 5:00 p. m. siempre queda espacio libre, para que se pueda reservar cualquier servicio. */
-const FREE_FROM = 14 * 60, FREE_TO = 17 * 60;
+/** Cada estilista tiene siempre 4 horas libres (a distintas horas), y una cita dura hasta 4 horas: así siempre se puede reservar. */
+const FREE: [number, number][] = [[14 * 60, 18 * 60], [9 * 60, 13 * 60], [15 * 60, 19 * 60]];
+const MAX_MIN = 240;
 
 function agendaFor(day: number): Appt[] {
   const out: Appt[] = [];
@@ -124,7 +125,7 @@ function agendaFor(day: number): Appt[] {
       const h = hash(s, day, t);
       const pick = mine[h % mine.length];
       const min = Math.min(pick.x.min, OPEN_TO - t);
-      const hitsFree = t < FREE_TO && t + min > FREE_FROM;
+      const hitsFree = t < FREE[s][1] && t + min > FREE[s][0];
       if (h % 10 < 4 && !hitsFree) {
         out.push({ stylist: s, start: t, min, name: CLIENTS[(s * 4 + day * 5 + k) % CLIENTS.length], service: pick.i });
         t += min; k++;
@@ -236,7 +237,8 @@ function ClientApp({ l, booking, onBooked, onSeeOwner, reset, base, now }: {
                     <div className="space-y-2">
                       {SERVICES.map((s, i) => s.cat !== cat ? null : (
                         <button key={s.es} onClick={() => setPicked(p => (p.includes(i) ? p.filter(x => x !== i) : [...p, i]))} aria-pressed={picked.includes(i)}
-                          className="flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition" style={{ borderColor: picked.includes(i) ? C.ink : C.line, background: picked.includes(i) ? C.petal : "#fff" }}>
+                          disabled={!picked.includes(i) && dur + s.min > MAX_MIN}
+                          className="flex w-full items-center gap-3 rounded-2xl border-2 px-3.5 py-3 text-left transition disabled:opacity-40" style={{ borderColor: picked.includes(i) ? C.ink : C.line, background: picked.includes(i) ? C.petal : "#fff" }}>
                           <span className="grid h-6 w-6 flex-none place-items-center rounded-full border-2" style={{ borderColor: picked.includes(i) ? C.ink : C.line, background: picked.includes(i) ? C.ink : "#fff" }}>
                             {picked.includes(i) && <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
                           </span>
@@ -453,7 +455,7 @@ function OwnerPanel({ l, booking, base, now, fresh }: { l: L; booking: Booking |
               <ul className="space-y-1.5 sm:hidden">
                 {shortList.map(a => (
                   <li key={`${a.stylist}-${a.start}`} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${a.isNew ? "bb-new" : ""}`} style={{ background: a.isNew ? "#FBE3E8" : C.petal }}>
-                    <span className="w-[68px] flex-none text-sm font-semibold">{fmtTime(l, a.start)}</span>
+                    <span className="w-[78px] flex-none whitespace-nowrap text-sm font-semibold">{fmtTime(l, a.start)}</span>
                     <span className="h-8 w-1 flex-none rounded-full" style={{ background: STYLISTS[a.stylist].color }} />
                     <span className="min-w-0 flex-1"><b className="block truncate text-[15px] font-semibold">{a.name}</b><span className="block truncate text-xs" style={{ color: C.soft }}>{SERVICES[a.service][l]}, {STYLISTS[a.stylist].name}</span></span>
                     {a.isNew && <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: C.lacquer }}>{t.newAppt}</span>}

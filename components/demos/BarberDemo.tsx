@@ -441,7 +441,7 @@ function OwnerPanel({ l, booking, base, now, fresh }: { l: L; booking: Booking |
               <ul className="space-y-1.5 sm:hidden">
                 {shortList.map(a => (
                   <li key={`${a.barber}-${a.slot}`} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${a.isNew ? "bb-new" : ""}`} style={{ background: a.isNew ? "#FBE9E8" : C.tile }}>
-                    <span className="w-[68px] flex-none text-sm font-semibold">{fmtTime(l, a.slot)}</span>
+                    <span className="w-[78px] flex-none whitespace-nowrap text-sm font-semibold">{fmtTime(l, a.slot)}</span>
                     <span className="h-8 w-1 flex-none rounded-full" style={{ background: BARBERS[a.barber].color }} />
                     <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{a.name}</b><span className="block truncate text-xs" style={{ color: C.soft }}>{SERVICES[a.service][l]}, {BARBERS[a.barber].name}</span></span>
                     {a.isNew && <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: C.red }}>{t.newAppt}</span>}
