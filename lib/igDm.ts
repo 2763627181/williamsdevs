@@ -22,7 +22,7 @@ import { notify } from "./push";
  */
 export const DM_RULES = {
   /** Respuestas máximas del bot por conversación (seguimientos incluidos). Después te la pasa a ti. */
-  maxReplies: 12,
+  maxReplies: 25,
   /** No responde mensajes más viejos que esto (minutos): si el bot estuvo apagado o caído, te avisa a ti. */
   maxLateMinutes: 90,
   /** Espera a que la persona termine de escribir: su último mensaje debe tener al menos estos segundos. */
@@ -35,7 +35,7 @@ export const DM_RULES = {
   followUpFrom: 9,
   followUpUntil: 20.5,
   /** Conversaciones que atiende como máximo en cada revisión. */
-  maxPerRun: 4,
+  maxPerRun: 10,
   /** Tiempo que puede tardar una conversación (la IA + "escribiendo…" + los mensajes). */
   perThreadMs: 35_000,
 };
@@ -130,7 +130,7 @@ function transcript(lines: ChatLine[], max = 1500) {
   return s.length > max ? "…" + s.slice(-max) : s;
 }
 
-/** deadline = hora límite (ms) para terminar; la función de Vercel se corta a los 60 s. */
+/** deadline = hora límite (ms) para terminar; la función de Vercel se corta a los 120 s. */
 type Opts = { dry?: boolean; late?: boolean; deadline?: number };
 
 /** Revisa y responde las conversaciones. dry = solo dice qué haría (sin enviar ni guardar nada). */
@@ -178,18 +178,23 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   if (!rows.ok) return fail("No se pudo leer el registro de conversaciones.");
   const byId = new Map((rows.data ?? []).map(t => [t.igsid, t]));
 
+  // Varias conversaciones a la vez (cada una tarda por el "escribiendo…"), hasta maxPerRun respuestas por revisión
   let handled = 0;
   aiFailure = null;
-  for (const { c, user } of convos) {
-    if (handled >= DM_RULES.maxPerRun || Date.now() + DM_RULES.perThreadMs > deadline) break;
-    try {
-      const rep = await handleThread(c, user, byId.get(user.id) ?? null, page, opts);
-      if (rep) { done.push(rep); if (rep.messages) handled++; }
-    } catch (e) {
-      console.error("[ig-dm] @%s", user.username, e);
-      done.push({ user: user.username ?? user.id, action: `error: ${e instanceof Error ? e.message : e}` });
+  const queue = [...convos];
+  const worker = async () => {
+    while (queue.length && handled < DM_RULES.maxPerRun && Date.now() + DM_RULES.perThreadMs <= deadline) {
+      const { c, user } = queue.shift()!;
+      try {
+        const rep = await handleThread(c, user, byId.get(user.id) ?? null, page, opts);
+        if (rep) { done.push(rep); if (rep.messages) handled++; }
+      } catch (e) {
+        console.error("[ig-dm] @%s", user.username, e);
+        done.push({ user: user.username ?? user.id, action: `error: ${e instanceof Error ? e.message : e}` });
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: 5 }, worker));
   if (!opts.dry) {
     const aiError = aiFailure ? "La IA no respondió y el bot usó respuestas básicas. Revisa los créditos de AI Gateway en Vercel." : null;
     await dbCall("admin_dm_ran", { p_error: aiError });

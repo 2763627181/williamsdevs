@@ -14,10 +14,10 @@ import { notify } from "@/lib/push";
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-const MAX_PER_RUN = 12; // si hay más, el resto se responde en la revisión siguiente (al minuto)
-const TIME_BUDGET_MS = 40_000;
+const MAX_PER_RUN = 30; // si hay más, el resto se responde en la revisión siguiente (al minuto)
+const TIME_BUDGET_MS = 50_000;
 
 type Comment = { id: string; text?: string; username?: string; timestamp?: string; from?: { id: string }; replies?: { data?: { username?: string }[] } };
 type Media = { id: string; comments?: { data?: Comment[] } };
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   if (!me || !process.env.IG_ACCESS_TOKEN) return Response.json({ ok: false, error: "not configured" });
   const started = Date.now();
   // Los DMs se atienden después de responder al cron (la IA puede tardar unos segundos)
-  if (!params.get("dry")) after(() => pollDms({ deadline: started + 55_000 }).then(() => {}, e => console.error("[ig-dm]", e)));
+  if (!params.get("dry")) after(() => pollDms({ deadline: started + 110_000 }).then(() => {}, e => console.error("[ig-dm]", e)));
 
   const res = await graph(`${me}/media?fields=id,comments.limit(50){id,text,username,timestamp,from,replies{username}}&limit=10`);
   if (!res.ok) {
