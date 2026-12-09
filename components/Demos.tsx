@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "./I18n";
 
 const item = { hidden: { opacity: 0, y: 10 }, show: (i: number) => ({ opacity: 1, y: 0, transition: { delay: 0.1 + i * 0.07 } }) };
@@ -113,6 +114,9 @@ function Invoice({ en }: { en: boolean }) {
   );
 }
 
+/** Página de la demo completa de cada pestaña (las que ya existen). */
+const FULL: (string | null)[] = ["/demo/barberia", null, null, null];
+
 /** Claves de cada demo, en el mismo orden que las pestañas. */
 export const DEMO_KEYS = ["barberia", "salon", "prestamos", "facturacion"];
 
@@ -156,6 +160,13 @@ export default function Demos() {
             </AnimatePresence>
           </div>
         </div>
+        {/* Demos completas (página propia que se puede mandar por link) */}
+        {FULL[tab] && (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Link href={FULL[tab]!} className="btn btn-primary h-12 px-6">{en ? "Try the full demo" : "Probar la demo completa"}</Link>
+            <span className="text-sm text-ink-soft">{en ? "Book an appointment and see how it reaches the owner." : "Haz una cita y mira cómo le llega al dueño."}</span>
+          </div>
+        )}
       </div>
     </section>
   );
