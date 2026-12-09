@@ -1,9 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { WHATSAPP } from "@/lib/dict";
-import { useI18n } from "../I18n";
+import { cap, dayDate, DemoShell, fmtDay, fmtTime, useDemoView, useLang, useRdClock, WaChat, type L } from "./kit";
 
 /**
  * Demo completa de barbería (/demo/barberia): a la izquierda lo que ve el cliente (reserva su cita)
@@ -11,7 +9,6 @@ import { useI18n } from "../I18n";
  * Todo pasa en el navegador: no se guarda ni se envía nada.
  */
 
-type L = "es" | "en";
 
 const C = { red: "#C8322F", navy: "#1E3A6E", brass: "#B98B46", ink: "#17191D", soft: "#5B6270", tile: "#EEF1F5", chrome: "#D9DEE5" };
 
@@ -99,19 +96,6 @@ const T = {
     money: "$",
   },
 };
-
-/* ---------- Tiempo (la barbería está en RD) ---------- */
-
-const TZ = "America/Santo_Domingo";
-function rdNow() {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(new Date());
-  const g = (t: string) => Number(p.find(x => x.type === t)?.value ?? 0);
-  return { date: new Date(Date.UTC(g("year"), g("month") - 1, g("day"), 12)), minutes: g("hour") * 60 + g("minute") };
-}
-const dayDate = (base: Date, i: number) => new Date(base.getTime() + i * 86_400_000);
-const fmtTime = (l: L, m: number) => new Intl.DateTimeFormat(l === "es" ? "es-DO" : "en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2000, 0, 1, Math.floor(m / 60), m % 60)));
-const fmtDay = (l: L, d: Date, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(l === "es" ? "es-DO" : "en-US", { timeZone: "UTC", ...opts }).format(d);
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Turnos ocupados (siempre los mismos para un barbero y un día, para que la demo se vea igual). */
 function taken(barber: number, day: number, slot: number) {
@@ -343,15 +327,10 @@ function ClientApp({ l, onBooked, onSeeOwner, booking, reset, base, now }: {
                 <p className="mt-2 text-center text-sm" style={{ color: C.soft }}>{t.doneSub}</p>
 
                 {/* Lo que le llega por WhatsApp */}
-                <div className="mt-4 rounded-2xl p-3 wa-bg">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold" style={{ color: "#3b4a54" }}>
-                    <span className="grid h-6 w-6 place-items-center rounded-full text-[11px] text-white" style={{ background: C.navy }}>D</span>{t.waFrom}
-                  </div>
-                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-                    className="max-w-[92%] rounded-2xl rounded-tl-sm bg-white px-3 py-2 text-[14px] leading-snug shadow-sm" style={{ color: "#111b21" }}>
+                <div className="mt-4">
+                  <WaChat from={t.waFrom} initial="D" color={C.navy} time={fmtTime(l, booking.day === 0 ? now : 9 * 60)}>
                     {t.wa(booking.name, longDay(booking.day), fmtTime(l, booking.slot), BARBERS[booking.barber].name)}
-                    <div className="mt-1 text-right text-[11px]" style={{ color: "#667781" }}>{fmtTime(l, booking.day === 0 ? now : 9 * 60)}</div>
-                  </motion.div>
+                  </WaChat>
                 </div>
 
                 {/* Tarjeta de fidelidad */}
@@ -536,95 +515,23 @@ function Timeline({ l, appts }: { l: L; appts: Appt[] }) {
 
 /* ---------- La página ---------- */
 
+const THEME = { bg: C.tile, ink: C.ink, soft: C.soft, line: C.chrome, frame: C.ink, cta: C.navy, dot: C.red, body: "font-barlow", heading: "font-bb font-black uppercase" };
+
 export default function BarberDemo() {
-  const { lang } = useI18n();
-  const l: L = lang === "en" ? "en" : "es";
+  const l = useLang();
   const t = T[l];
-  const [view, setView] = useState<"client" | "owner">("client");
+  const { view, setView, stage, seeOwner } = useDemoView();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [fresh, setFresh] = useState(false);
-  const [{ base, now }, setClock] = useState(() => ({ base: new Date(Date.UTC(2026, 0, 1, 12)), now: 12 * 60 }));
-  const stage = useRef<HTMLDivElement>(null);
+  const { base, now } = useRdClock();
 
-  // La hora de RD se calcula en el navegador (así la demo siempre muestra "hoy")
-  useEffect(() => {
-    const tick = () => { const r = rdNow(); setClock({ base: r.date, now: r.minutes }); };
-    tick();
-    const id = setInterval(tick, 60_000);
-    return () => clearInterval(id);
-  }, []);
-
-  const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(t.waText)}`;
   const onBooked = (b: Booking) => { setBooking(b); setFresh(true); setTimeout(() => setFresh(false), 9000); };
-  const seeOwner = () => { setView("owner"); stage.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const reset = () => { setBooking(null); setFresh(false); setView("client"); };
 
   return (
-    <div className="min-h-screen font-barlow" style={{ background: C.tile, color: C.ink }}>
-      {/* Barra de WilliamsDevs: deja claro que es una demo */}
-      <header className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur" style={{ borderColor: C.chrome }}>
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex min-w-0 items-center gap-2">
-            <span className="font-display text-lg font-bold text-brand">&lt;WD/&gt;</span>
-            <span className="truncate text-sm font-semibold" style={{ color: C.soft }}>{t.bar}</span>
-          </Link>
-          <a href={wa} target="_blank" rel="noopener" className="flex-none rounded-xl px-3.5 py-2 text-sm font-bold text-white transition hover:brightness-110" style={{ background: "#1f7a4d" }}>
-            <span className="hidden sm:inline">{t.want}</span><span className="sm:hidden">{t.wantShort}</span>
-          </a>
-        </div>
-      </header>
-
-      <main>
-        <section id="demo-barberia" className="mx-auto max-w-6xl px-4 pb-14 pt-8 sm:pt-12">
-          <h1 className="max-w-3xl font-bb text-[44px] font-black uppercase leading-[1.06] sm:text-[64px]">{t.title}</h1>
-          <p className="mt-3 max-w-2xl text-[17px] lg:hidden" style={{ color: C.soft }}>{t.subMobile}</p>
-          <p className="mt-3 hidden max-w-2xl text-lg lg:block" style={{ color: C.soft }}>{t.sub}</p>
-
-          {/* Celular: cambiar entre la vista del cliente y la del dueño */}
-          <div ref={stage} className="sticky top-14 z-20 -mx-4 mt-6 px-4 py-2 lg:hidden" style={{ background: C.tile }}>
-            <div className="grid grid-cols-2 rounded-2xl bg-white p-1" role="tablist">
-              {(["client", "owner"] as const).map(v => (
-                <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-                  className="relative rounded-xl py-2.5 text-[15px] font-bold transition" style={{ color: view === v ? "#fff" : C.ink }}>
-                  {view === v && <motion.span layoutId="bb-tab" className="absolute inset-0 rounded-xl" style={{ background: C.ink }} transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
-                  <span className="relative">{v === "client" ? t.tabClient : t.tabOwner}</span>
-                  {v === "owner" && booking && fresh && view !== "owner" && <span className="absolute right-3 top-2 h-2.5 w-2.5 rounded-full" style={{ background: C.red }} />}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-8 lg:mt-8 lg:grid-cols-[390px_minmax(0,1fr)] lg:items-start">
-            {/* Lo que ve el cliente: en la computadora, dentro de un celular */}
-            <div className={`${view === "client" ? "block" : "hidden"} min-w-0 lg:block`}>
-              <div className="hidden text-[15px] font-semibold lg:mb-3 lg:block" style={{ color: C.soft }}>{t.seeClient}</div>
-              <div className="-mx-4 overflow-hidden border-y bg-white sm:mx-0 sm:rounded-3xl sm:border lg:h-[760px] lg:rounded-[44px] lg:border-[10px] lg:shadow-[0_40px_80px_-40px_rgba(23,25,29,.55)]" style={{ borderColor: C.ink }}>
-                <div className="lg:h-full"><ClientApp l={l} booking={booking} onBooked={onBooked} onSeeOwner={seeOwner} reset={reset} base={base} now={now} /></div>
-              </div>
-            </div>
-
-            {/* Lo que ve el dueño */}
-            <div className={`${view === "owner" ? "block" : "hidden"} min-w-0 lg:block`}>
-              <div className="hidden text-[15px] font-semibold lg:mb-3 lg:block" style={{ color: C.soft }}>{t.seeYou}</div>
-              <OwnerPanel l={l} booking={booking} base={base} now={now} fresh={fresh} />
-            </div>
-          </div>
-        </section>
-
-        <section id="quiero" className="text-white" style={{ background: C.navy }}>
-          <Pole className="h-3 w-full" />
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:py-16 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl">
-              <h2 className="font-bb text-[36px] font-black uppercase leading-[1.08] sm:text-[48px]">{t.ctaTitle}</h2>
-              <p className="mt-3 text-lg text-white/80">{t.ctaSub}</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a href={wa} target="_blank" rel="noopener" className="rounded-2xl px-6 py-4 text-[17px] font-bold text-white transition hover:brightness-110" style={{ background: "#1f7a4d" }}>{t.ctaBtn}</a>
-              <Link href="/" className="rounded-2xl border-2 border-white/30 px-6 py-4 text-[17px] font-bold transition hover:border-white">{t.home}</Link>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
+    <DemoShell id="demo-barberia" t={t} theme={THEME} view={view} setView={setView} stage={stage} alert={!!booking && fresh}
+      client={<ClientApp l={l} booking={booking} onBooked={onBooked} onSeeOwner={seeOwner} reset={reset} base={base} now={now} />}
+      owner={<OwnerPanel l={l} booking={booking} base={base} now={now} fresh={fresh} />}
+      ctaTop={<Pole className="h-3 w-full" />} />
   );
 }

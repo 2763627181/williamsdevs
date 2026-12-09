@@ -81,6 +81,18 @@ section[id] { scroll-margin-top: 84px; }
 @keyframes bbnew { 50% { box-shadow: 0 0 0 4px rgb(200 50 47 / .25); } }
 .bb-new-block { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #C8322F; z-index: 1; }
 
+/* Demos de salón, préstamos y facturación */
+.font-isd { font-family: "Instrument Serif", Georgia, serif; }
+.font-jost { font-family: "Jost", ui-sans-serif, system-ui, sans-serif; }
+.font-arch { font-family: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif; }
+.font-arch-wide { font-family: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, sans-serif; font-stretch: 125%; }
+.font-plex { font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; }
+.font-plexmono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.sl-new-block { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #D83A56; z-index: 1; }
+/* Borde de recibo / factura (zigzag) */
+.zz-bottom { --zz: 10px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zz) 100%; padding-bottom: calc(var(--zz) / 2 + 12px); }
+.zz-top { --zz: 10px; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--zz) 100%; padding-top: calc(var(--zz) / 2 + 12px); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

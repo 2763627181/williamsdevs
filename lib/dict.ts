@@ -61,7 +61,17 @@ const es = {
     items: [["Next.js", "Webs que cargan en menos de un segundo y aparecen en Google."], ["Vercel", "Tu sistema publicado en todo el mundo en segundos."], ["IA", "Agentes que entienden a tus clientes como una persona."]],
     deploy: ["Construyendo…", "Subiendo a la nube…", "Tu sistema está en vivo 🚀"],
   },
-  demos: { title: "Míralos funcionando", sub: "Toca cada sistema para verlo en acción.", tabs: ["Barbería", "Salón", "Préstamos", "Facturación"] },
+  demos: {
+    title: "Pruébalos como si fueran tuyos",
+    sub: "Cada demo funciona de verdad: haz una cita, cobra un préstamo o emite una factura, y mira lo que ve el dueño al instante.",
+    try: "Probar la demo",
+    items: [
+      ["Barbería", "Tus clientes reservan solos", "Citas en línea, recordatorio por WhatsApp y tarjeta de sellos."],
+      ["Salón de belleza", "Reservas con depósito", "Varias estilistas, servicios combinados y la ficha de cada clienta."],
+      ["Préstamos", "Cobros desde la calle", "Tus cobradores registran los pagos y tú ves la cartera y la mora al momento."],
+      ["Facturación e-CF", "Factura desde el celular", "Comprobantes electrónicos, ITBIS, reportes 606 y 607 e inventario."],
+    ],
+  },
   projects: {
     title: "Proyectos reales",
     sub: "Negocios de RD y Estados Unidos que ya venden con su web. Toca cualquiera para verla en vivo.",
@@ -157,7 +167,17 @@ const en: typeof es = {
     items: [["Next.js", "Sites that load in under a second and show up on Google."], ["Vercel", "Your system live worldwide in seconds."], ["AI", "Agents that understand your customers like a person."]],
     deploy: ["Building…", "Uploading to the cloud…", "Your system is live 🚀"],
   },
-  demos: { title: "See them working", sub: "Tap each system to see it in action.", tabs: ["Barbershop", "Salon", "Lending", "Invoicing"] },
+  demos: {
+    title: "Try them as if they were yours",
+    sub: "Every demo really works: book an appointment, collect a loan payment or issue an invoice, and see what the owner sees right away.",
+    try: "Try the demo",
+    items: [
+      ["Barbershop", "Your clients book on their own", "Online booking, WhatsApp reminders and a stamp card."],
+      ["Beauty salon", "Bookings with a deposit", "Several stylists, combined services and a card for each client."],
+      ["Lending", "Collections from the street", "Your collectors record payments and you see the portfolio and late payments right away."],
+      ["e-CF invoicing", "Invoice from your phone", "Dominican electronic receipts, sales tax, 606 and 607 reports, and stock."],
+    ],
+  },
   projects: {
     title: "Real projects",
     sub: "Businesses in the DR and the US already selling with their website. Tap any of them to see it live.",
