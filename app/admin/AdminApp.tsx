@@ -67,7 +67,7 @@ function waLink(phone: string | null, name: string | null, fromInstagram = false
   else if (d.length === 9 && /^[6-9]/.test(d)) d = "34" + d; // España
   if (!d) return null;
   const text = fromInstagram
-    ? "¡Hola! Te escribo de WilliamsDevs por tu mensaje en Instagram, para prepararte la demo de tu sistema. ¿Cuándo podemos hablar?"
+    ? `¡Hola${name ? `, ${name.split(" ")[0]}` : ""}! Te escribo de WilliamsDevs por tu mensaje en Instagram, para prepararte la demo de tu sistema. ¿Cuándo podemos hablar?`
     : `Hola${name ? " " + name.split(" ")[0] : ""}, te escribo de WilliamsDevs por tu mensaje en la web. ¿Cuándo podemos hablar?`;
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
 }
@@ -196,8 +196,8 @@ export default function AdminApp({ leads, replies, bot, account, threads, dmBot,
           </div>
           <Panel title={`Conversaciones por DM (${threads.length})`} action={dmBot && <DmSwitch enabled={dmBot.enabled} />}>
             <p className="max-w-3xl text-[15px] text-ink-soft">
-              Cuando alguien responde el DM automático, el asistente de IA le pregunta por su negocio, le enseña la demo que le toca y le pide su WhatsApp.
-              Si te pide hablar contigo o ya dio su número, te llega un aviso. Si tú escribes en la conversación, el bot se retira.
+              Cuando alguien responde el DM automático, el asistente conversa con la persona: le pregunta por su negocio y qué necesita, y le pide su WhatsApp para que le prepares una demo.
+              Si deja de responder, le escribe un seguimiento unas horas después (solo de día). Te llega un aviso cuando da su número o pide hablar contigo, y si tú escribes en la conversación, el bot se retira.
             </p>
             {errors.threads && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-semibold text-red-700">No se pudieron cargar las conversaciones.</p>}
             <div className="mt-2 divide-y divide-line">
@@ -282,7 +282,9 @@ function Leads({ leads, error }: { leads: Lead[]; error: boolean }) {
 function LeadCard({ lead: l }: { lead: Lead }) {
   const [state, action, pending] = useActionState(updateLead, undefined);
   const ig = l.service === IG_LEAD;
-  const wa = waLink(l.phone, l.name, ig);
+  const igUser = ig ? l.name?.match(/@([\w.]+)/)?.[1] ?? null : null;
+  const igName = ig && l.name && !l.name.startsWith("@") ? l.name.split(" (@")[0] : null;
+  const wa = waLink(l.phone, ig ? igName : l.name, ig);
   return (
     <article className="rounded-[22px] border border-line bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -295,7 +297,7 @@ function LeadCard({ lead: l }: { lead: Lead }) {
       {l.message && <p className="mt-4 whitespace-pre-line rounded-2xl bg-paper p-4 text-[15px] leading-relaxed">{l.message}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         {wa && <a href={wa} target="_blank" rel="noopener" className="btn h-10 bg-emerald-500 px-4 text-sm text-white hover:bg-emerald-600"><Icon name="wa" className="h-4 w-4" />WhatsApp {l.phone}</a>}
-        {ig && l.name?.startsWith("@") && <a href={`https://ig.me/m/${l.name.slice(1)}`} target="_blank" rel="noopener" className="btn btn-ghost h-10 px-4 text-sm"><Icon name="ig" className="h-4 w-4" />Ver chat en Instagram</a>}
+        {igUser && <a href={`https://ig.me/m/${igUser}`} target="_blank" rel="noopener" className="btn btn-ghost h-10 px-4 text-sm"><Icon name="ig" className="h-4 w-4" />Ver chat en Instagram</a>}
         {l.email && <a href={`mailto:${l.email}`} className="btn btn-ghost h-10 px-4 text-sm">{l.email}</a>}
         {l.lang && <span className="self-center text-xs font-semibold uppercase text-ink-soft">Idioma: {l.lang}</span>}
       </div>
@@ -339,34 +341,39 @@ function DmSwitch({ enabled }: { enabled: boolean }) {
 function ThreadRow({ t }: { t: DmThread }) {
   const [open, setOpen] = useState(false);
   const s = DM_STATE[t.state] ?? DM_STATE.abierto;
-  const wa = waLink(t.phone, null, true);
+  const wa = waLink(t.phone, t.name, true);
   const chat = t.log.filter(e => e.in || e.out);
+  const outs = (e: DmThread["log"][number]) => (e.outs?.length ? e.outs : e.out ? [e.out] : []);
+  const lastOuts = chat.length ? outs(chat[chat.length - 1]) : [];
+  const lastIn = [...chat].reverse().find(e => e.in)?.in ?? t.last_in;
   return (
     <div className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <a href={t.username ? `https://ig.me/m/${t.username}` : undefined} target="_blank" rel="noopener" className="font-semibold text-brand">@{t.username ?? "sin usuario"}</a>
-          {t.business && <span className="ml-2 text-ink-soft">{t.business}</span>}
+          {(t.name || t.business) && <span className="ml-2 text-ink-soft">{[t.name, t.business].filter(Boolean).join(" · ")}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className={`rounded-full px-2.5 py-1 font-semibold ${s.cls}`}>{s.label}</span>
-          <span className="text-ink-soft">{ago(t.last_in_at ?? t.updated_at)}</span>
+          <span className="text-ink-soft">{ago(t.last_out_at && t.last_out_at > (t.last_in_at ?? "") ? t.last_out_at : t.last_in_at ?? t.updated_at)}</span>
         </div>
       </div>
+      {t.summary && <p className="mt-2 max-w-3xl text-sm text-ink-soft"><span className="font-semibold text-ink">Lo que sabe el bot:</span> {t.summary}</p>}
       {open ? (
         <div className="mt-3 grid gap-1.5">
           {chat.map((e, i) => (
             <div key={i} className="grid gap-1.5">
               {e.in && <Bubble who="in">{e.in}</Bubble>}
-              {e.out && <Bubble who="out">{e.out}</Bubble>}
-              {!e.out && e.via && <span className="text-xs text-ink-soft">{e.error ? `No se envió: ${e.error}` : `Sin respuesta del bot (${e.via})`}</span>}
+              {e.via === "seguimiento" && <span className="justify-self-end text-xs text-ink-soft">Seguimiento automático</span>}
+              {outs(e).map((o, j) => <Bubble key={j} who="out">{o}</Bubble>)}
+              {!e.out && e.via && e.via !== "seguimiento" && <span className="text-xs text-ink-soft">{e.error ? `No se envió: ${e.error}` : `Sin respuesta del bot (${e.via})`}</span>}
             </div>
           ))}
         </div>
       ) : (
         <div className="mt-3 grid gap-1.5">
-          {t.last_in && <Bubble who="in">{t.last_in}</Bubble>}
-          {t.last_out && (t.last_out_at ?? "") >= (t.last_in_at ?? "") && <Bubble who="out">{t.last_out}</Bubble>}
+          {lastIn && <Bubble who="in">{lastIn}</Bubble>}
+          {lastOuts.map((o, j) => <Bubble key={j} who="out">{o}</Bubble>)}
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

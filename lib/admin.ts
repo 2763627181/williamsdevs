@@ -78,9 +78,12 @@ export type DmState = "abierto" | "conversando" | "lead" | "joshua" | "humano" |
 export type DmThread = {
   igsid: string; username: string | null; thread_id: string | null; state: DmState;
   business: string | null; demos: string[]; phone: string | null; lang: string | null; replies: number;
+  summary: string | null; name: string | null; followup_at: string | null; followups: number;
   comment_text: string | null; opened_at: string | null; handled_at: string | null; claimed_at: string | null;
   last_in: string | null; last_in_at: string | null; last_out: string | null; last_out_at: string | null;
-  bot_mids: string[]; log: { at: string; in?: string | null; out?: string | null; via?: string; error?: string }[];
+  bot_mids: string[];
+  /** Historial corto: lo que escribió la persona (in) y las burbujas que mandó el bot (outs). */
+  log: { at: string; in?: string | null; out?: string | null; outs?: string[]; via?: string; model?: string; error?: string }[];
   lead_id: string | null; created_at: string; updated_at: string;
 };
 

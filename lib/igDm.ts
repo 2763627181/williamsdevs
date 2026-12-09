@@ -1,35 +1,43 @@
 import type { DmState, DmThread } from "./admin";
-import { decide, findPhone, phoneDigits, type ChatLine, type Decision } from "./igAi";
+import { decide, findPhone, phoneDigits, rdHour, type ChatLine, type Decision } from "./igAi";
 import { graph } from "./igBot";
 import { dbCall } from "./igLog";
 import { PRIVATE_MESSAGE } from "./instagram";
 import { notify } from "./push";
-import { SITE_URL } from "./site";
 
 /**
  * Bot de mensajes de Instagram: sigue la conversación que empezó el DM automático de los comentarios.
  *
- * Cada minuto (desde /api/instagram/poll) revisa las conversaciones recientes de @williamsdevs_ y, si la persona
- * respondió, la IA le contesta (lib/igAi.ts): le pregunta por su negocio, le enseña la demo que le corresponde
- * y le pide su WhatsApp. Cuando lo da, queda en "Contactos" y te llega un aviso al celular.
+ * Cada minuto (desde /api/instagram/poll) revisa las conversaciones recientes de @williamsdevs_. Si la persona
+ * escribió, la IA le contesta (lib/igAi.ts) como alguien del equipo: conoce su negocio, entiende qué necesita y le
+ * pide su WhatsApp para que Joshua le prepare una demo. Cuando lo da, queda en "Contactos" y te llega un aviso.
+ * Si deja de responder, le escribe UN seguimiento unas horas después (solo de día y dentro de las 24 horas
+ * que permite Instagram).
  *
  * El bot nunca se mete donde no debe:
  *  - Solo conversaciones que empezó el bot (las que abrió el DM de un comentario).
  *  - Si tú escribes en la conversación desde Instagram, el bot se retira para siempre de esa conversación.
- *  - Después de conseguir el WhatsApp, o si la persona pide hablar contigo, deja de responder y te avisa.
+ *  - Si la persona pide hablar contigo, deja de responder y te avisa.
  *  - Máximo DM_RULES.maxReplies respuestas por conversación.
  */
 export const DM_RULES = {
-  /** Respuestas máximas del bot por conversación. Después te la pasa a ti. */
-  maxReplies: 6,
-  /** No responde mensajes más viejos que esto (minutos): si el bot estuvo caído, mejor respondes tú. */
+  /** Respuestas máximas del bot por conversación (seguimientos incluidos). Después te la pasa a ti. */
+  maxReplies: 12,
+  /** No responde mensajes más viejos que esto (minutos): si el bot estuvo apagado o caído, te avisa a ti. */
   maxLateMinutes: 90,
   /** Espera a que la persona termine de escribir: su último mensaje debe tener al menos estos segundos. */
   settleSeconds: 12,
+  /** Seguimiento: horas de silencio (después de la última respuesta del bot) antes de escribirle de nuevo. */
+  followUpAfterHours: 4,
+  /** Instagram solo deja escribir hasta 24 h después del último mensaje de la persona (se deja margen). */
+  followUpWindowHours: 23,
+  /** Horario de RD en que se mandan seguimientos (no de madrugada). */
+  followUpFrom: 9,
+  followUpUntil: 20.5,
   /** Conversaciones que atiende como máximo en cada revisión. */
   maxPerRun: 4,
-  /** Tiempo que puede tardar una conversación (la IA + el envío). No se empieza otra si no da el tiempo. */
-  perThreadMs: 25_000,
+  /** Tiempo que puede tardar una conversación (la IA + "escribiendo…" + los mensajes). */
+  perThreadMs: 35_000,
 };
 
 type IgMsg = {
@@ -37,12 +45,13 @@ type IgMsg = {
   attachments?: { data?: Record<string, unknown>[] }; shares?: unknown; story?: unknown; is_unsupported?: boolean;
 };
 type IgConvo = { id: string; updated_time?: string; participants?: { data?: { id: string; username?: string }[] }; messages?: { data?: IgMsg[] } };
+type Page = { id: string; token: string };
 
-export type DmReport = { user: string; action: string; reply?: string; decision?: Decision };
+export type DmReport = { user: string; action: string; messages?: string[]; decision?: Decision };
 
 /* ---------- Acceso a la página de Facebook (las conversaciones se leen con su token) ---------- */
 
-let pageCache: { id: string; token: string; at: number } | null = null;
+let pageCache: (Page & { at: number }) | null = null;
 
 export async function pageAccess() {
   if (pageCache && Date.now() - pageCache.at < 30 * 60_000) return pageCache;
@@ -54,8 +63,17 @@ export async function pageAccess() {
   return pageCache;
 }
 
+/* ---------- Enviar como una persona: "visto", "escribiendo…" y mensajes cortos ---------- */
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/** "Visto" o "escribiendo…" en el chat de la persona (si Instagram no lo acepta, no pasa nada). */
+async function senderAction(igsid: string, action: "mark_seen" | "typing_on" | "typing_off") {
+  await graph(`${process.env.IG_USER_ID}/messages`, { recipient: { id: igsid }, sender_action: action }).catch(() => null);
+}
+
 /** Envía un DM normal (la persona ya escribió, así que estamos dentro de las 24 horas). */
-async function sendDm(igsid: string, text: string, page: { id: string; token: string }) {
+async function sendDm(igsid: string, text: string, page: Page) {
   const body = { recipient: { id: igsid }, message: { text } };
   const first = await graph(`${process.env.IG_USER_ID}/messages`, body);
   // Si Meta no lo acepta desde la cuenta de Instagram, se intenta desde la página
@@ -64,13 +82,30 @@ async function sendDm(igsid: string, text: string, page: { id: string; token: st
   return { ok: r.ok, mid: r.body?.message_id as string | undefined, error };
 }
 
+/** Manda las burbujas una por una, con "escribiendo…" y una pausa según lo largo de cada mensaje. */
+async function sendBubbles(igsid: string, bubbles: string[], page: Page) {
+  const sent: string[] = [];
+  const mids: string[] = [];
+  for (const [i, text] of bubbles.entries()) {
+    if (i > 0) {
+      await senderAction(igsid, "typing_on");
+      await sleep(Math.min(3500, 700 + text.length * 28));
+    }
+    const r = await sendDm(igsid, text, page);
+    if (!r.ok) return { ok: sent.length > 0, sent, mids, error: r.error };
+    sent.push(text);
+    if (r.mid) mids.push(r.mid);
+  }
+  return { ok: true, sent, mids, error: undefined as string | undefined };
+}
+
 /* ---------- Revisión de conversaciones ---------- */
 
 const norm = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 const time = (s: string | null | undefined) => (s ? Date.parse(s) : 0);
 
-/** El mensaje en palabras (los que no tienen texto se describen, para que la IA entienda qué pasó). */
-function describe(m: IgMsg) {
+/** El mensaje en palabras (los que no tienen texto se describen, para que la IA entienda qué pasó). null = mensaje vacío. */
+function describe(m: IgMsg): string | null {
   const t = (m.message ?? "").trim();
   if (t) return t;
   if (m.is_unsupported) return "[mensaje que Instagram no deja leer]";
@@ -84,7 +119,7 @@ function describe(m: IgMsg) {
     if (/image/i.test(keys)) return "[foto o sticker]";
     return "[archivo]";
   }
-  return "[mensaje sin texto]";
+  return null; // Instagram a veces crea mensajes vacíos (al mandar un número, por ejemplo): se ignoran
 }
 
 function transcript(lines: ChatLine[], max = 1500) {
@@ -117,16 +152,16 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   const page = await pageAccess();
   if (!page) return fail("No se pudo acceder a la página de Facebook conectada a Instagram.");
 
-  const fields = "id,updated_time,participants,messages.limit(15){id,created_time,from,message,attachments,shares,story,is_unsupported}";
-  const r = await graph(`${page.id}/conversations?platform=instagram&fields=${fields}&limit=20`, undefined, page.token);
+  const fields = "id,updated_time,participants,messages.limit(20){id,created_time,from,message,attachments,shares,story,is_unsupported}";
+  const r = await graph(`${page.id}/conversations?platform=instagram&fields=${fields}&limit=25`, undefined, page.token);
   if (!r.ok) {
     pageCache = null;
     return fail(`Instagram no dejó leer los mensajes: ${String(r.body?.error?.message ?? "sin respuesta")}`);
   }
 
-  const windowMs = (opts.late ? 24 * 60 : DM_RULES.maxLateMinutes) * 60_000;
+  // Últimas 24 h: para responder y para los seguimientos
   const convos = ((r.body?.data ?? []) as IgConvo[])
-    .filter(c => started - time(c.updated_time) < windowMs)
+    .filter(c => started - time(c.updated_time) < 24 * 3_600_000)
     .map(c => ({ c, user: c.participants?.data?.find(p => p.id !== me) }))
     .filter((x): x is { c: IgConvo; user: { id: string; username?: string } } => !!x.user?.id);
 
@@ -139,7 +174,7 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
     if (handled >= DM_RULES.maxPerRun || Date.now() + DM_RULES.perThreadMs > deadline) break;
     try {
       const rep = await handleThread(c, user, byId.get(user.id) ?? null, page, opts);
-      if (rep) { done.push(rep); if (rep.reply !== undefined) handled++; }
+      if (rep) { done.push(rep); if (rep.messages) handled++; }
     } catch (e) {
       console.error("[ig-dm] @%s", user.username, e);
       done.push({ user: user.username ?? user.id, action: `error: ${e instanceof Error ? e.message : e}` });
@@ -150,13 +185,15 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   return { ok: true, done };
 }
 
-async function handleThread(c: IgConvo, user: { id: string; username?: string }, row: DmThread | null, page: { id: string; token: string }, opts: Opts): Promise<DmReport | null> {
+async function handleThread(c: IgConvo, user: { id: string; username?: string }, row: DmThread | null, page: Page, opts: Opts): Promise<DmReport | null> {
   const me = process.env.IG_USER_ID;
-  const name = user.username ?? user.id;
-  const msgs = [...(c.messages?.data ?? [])].sort((a, b) => time(a.created_time) - time(b.created_time));
+  const handle = user.username ?? user.id;
+  const msgs = [...(c.messages?.data ?? [])]
+    .filter(m => describe(m) !== null)
+    .sort((a, b) => time(a.created_time) - time(b.created_time));
   const opening = norm(PRIVATE_MESSAGE);
   const botMids = new Set(row?.bot_mids ?? []);
-  const botTexts = new Set([opening, ...(row?.log ?? []).map(e => norm(e.out)).filter(Boolean)]);
+  const botTexts = new Set([opening, ...(row?.log ?? []).flatMap(e => [e.out, ...(e.outs ?? [])]).map(norm).filter(Boolean)]);
   const ours = (m: IgMsg) => m.from?.id === me;
   const isBot = (m: IgMsg) => botMids.has(m.id) || botTexts.has(norm(m.message));
 
@@ -167,113 +204,181 @@ async function handleThread(c: IgConvo, user: { id: string; username?: string },
   if (!opts.dry && row?.claimed_at && Date.now() - time(row.claimed_at) < 120_000) return null;
 
   const save = (p: Record<string, unknown>) => dbCall("admin_ig_dm_save", { p_igsid: user.id, p });
+  const tell = (title: string, body: string, key: string, minutes = 30, url = "/admin?tab=instagram") =>
+    notify({ title, body: body.slice(0, 170), url, tag: `dm-${user.id}` }, { key, minutes }).catch(() => {});
 
   // Tú escribiste en la conversación: el bot se retira
   if (msgs.some(m => ours(m) && !isBot(m))) {
-    if (opts.dry) return { user: name, action: "la llevas tú (escribiste en la conversación): el bot no responde" };
+    if (opts.dry) return { user: handle, action: "la llevas tú (escribiste en la conversación): el bot no responde" };
     if (!row) await dbCall("admin_ig_dm_claim", { p_igsid: user.id, p_username: user.username ?? null, p_thread_id: c.id, p_upto: new Date().toISOString() });
     await save({ state: "humano", release: true });
-    return { user: name, action: "la llevas tú: el bot se retiró" };
+    return { user: handle, action: "la llevas tú: el bot se retiró" };
   }
 
+  const lines: ChatLine[] = msgs.map(m => ({ from: ours(m) ? "nosotros" : "cliente", text: describe(m)!, at: m.created_time }));
+  const state: DmState = row?.state ?? "abierto";
   const since = Math.max(time(row?.handled_at), time(open?.created_time ?? row?.opened_at));
   const fresh = msgs.filter(m => !ours(m) && time(m.created_time) > since);
-  if (fresh.length === 0) return null;
+  const ctxBase = {
+    username: user.username, name: row?.name ?? null, comment: row?.comment_text, summary: row?.summary ?? null,
+    business: row?.business ?? null, phone: row?.phone ?? null, replies: row?.replies ?? 0, lines,
+  };
+
+  if (fresh.length === 0) return followUp(c, user, row, page, opts, msgs, ctxBase, isBot);
+
   const newest = fresh[fresh.length - 1];
   const age = Date.now() - time(newest.created_time);
-  const freshText = fresh.map(describe).join("\n");
-  const state: DmState = row?.state ?? "abierto";
-
-  if (!opts.dry && age < DM_RULES.settleSeconds * 1000) return { user: name, action: "esperando a que termine de escribir" };
+  const freshText = fresh.map(m => describe(m)!).join("\n");
+  if (!opts.dry && age < DM_RULES.settleSeconds * 1000) return { user: handle, action: "esperando a que termine de escribir" };
   const claim = () => dbCall<boolean>("admin_ig_dm_claim", {
     p_igsid: user.id, p_username: user.username ?? null, p_thread_id: c.id, p_upto: newest.created_time,
   }).then(r => r.ok && r.data === true);
   const now = new Date().toISOString();
-  const lines: ChatLine[] = msgs.map(m => ({ from: ours(m) ? "nosotros" : "cliente", text: describe(m) }));
 
   // Mensajes viejos (el bot estuvo apagado o caído): no responde tarde, te avisa a ti
   if (age > (opts.late ? 24 * 60 : DM_RULES.maxLateMinutes) * 60_000) {
-    if (opts.dry) return { user: name, action: "mensaje viejo: no respondería" };
+    if (opts.dry) return { user: handle, action: "mensaje viejo: no respondería" };
     if (!(await claim())) return null;
     await save({ last_in: freshText, last_in_at: newest.created_time, add_log: { at: now, in: freshText, out: null, via: "sin respuesta (mensaje viejo)" }, release: true });
-    await notify({ title: `@${name} te escribió por Instagram`, body: freshText.slice(0, 140), url: "/admin?tab=instagram", tag: `dm-${user.id}` }, { key: `dm:${user.id}`, minutes: 60 }).catch(() => {});
-    return { user: name, action: "mensaje viejo: te avisó a ti" };
+    await tell(`@${handle} te escribió por Instagram`, freshText, `dm:${user.id}`, 60);
+    return { user: handle, action: "mensaje viejo: te avisó a ti" };
   }
 
-  // Ya dio su WhatsApp o pidió hablar contigo: el bot no responde, te avisa
-  if (state === "lead" || state === "joshua") {
-    if (opts.dry) return { user: name, action: `estado ${state}: te avisaría a ti sin responder` };
+  // Pidió hablar contigo: el bot no responde, te avisa (y si manda su número, lo guarda)
+  if (state === "joshua") {
+    if (opts.dry) return { user: handle, action: "te toca a ti: te avisaría sin responder" };
     if (!(await claim())) return null;
-    const phone = state === "joshua" && !row?.phone ? findPhone(fresh.map(m => m.message ?? "").join("\n")) : null;
+    const phone = !row?.phone ? findPhone(fresh.map(m => m.message ?? "").join("\n")) : null;
     await save({ last_in: freshText, last_in_at: newest.created_time, add_log: { at: now, in: freshText, out: null, via: "aviso a Joshua" }, release: true, ...(phone ? { phone } : {}) });
-    if (phone) await createLead(user, row, phone, row?.business ?? null, row?.lang === "en" ? "en" : "es", lines);
-    else await notify({ title: `@${name} te escribió por Instagram`, body: freshText.slice(0, 140), url: "/admin?tab=instagram", tag: `dm-${user.id}` }, { key: `dm:${user.id}`, minutes: 30 }).catch(() => {});
-    return { user: name, action: phone ? "dio su WhatsApp: guardado en Contactos" : "te avisó (la conversación ya es tuya)" };
+    if (phone) await createLead(user, row, { phone, business: row?.business ?? null, lang: row?.lang ?? "es", name: row?.name ?? null, summary: row?.summary ?? null }, lines);
+    else await tell(`@${handle} te escribió por Instagram`, freshText, `dm:${user.id}`);
+    return { user: handle, action: phone ? "dio su WhatsApp: guardado en Contactos" : "te avisó (la conversación es tuya)" };
   }
 
   // Tope de respuestas: te la pasa a ti
   if ((row?.replies ?? 0) >= DM_RULES.maxReplies) {
-    if (opts.dry) return { user: name, action: "llegó al tope de respuestas: te la pasaría a ti" };
+    if (opts.dry) return { user: handle, action: "llegó al tope de respuestas: te la pasaría a ti" };
     if (!(await claim())) return null;
     await save({ state: "joshua", last_in: freshText, last_in_at: newest.created_time, add_log: { at: now, in: freshText, out: null, via: "tope de respuestas" }, release: true });
-    await notify({ title: `@${name} te necesita en Instagram`, body: `El bot ya respondió ${DM_RULES.maxReplies} veces. Último mensaje: ${freshText.slice(0, 100)}`, url: "/admin?tab=instagram", tag: `dm-${user.id}` }, { key: `dm:${user.id}`, minutes: 30 }).catch(() => {});
-    return { user: name, action: "tope de respuestas: te la pasó" };
+    await tell(`@${handle} te necesita en Instagram`, `El bot ya respondió ${DM_RULES.maxReplies} veces. Último mensaje: ${freshText}`, `dm:${user.id}`);
+    return { user: handle, action: "tope de respuestas: te la pasó" };
   }
 
-  // Apartarla antes de pensar la respuesta, para no responder dos veces
-  if (!opts.dry && !(await claim())) return null;
+  // Apartarla antes de pensar la respuesta (para no responder dos veces), y que vea "visto" y "escribiendo…"
+  if (!opts.dry) {
+    if (!(await claim())) return null;
+    await senderAction(user.id, "mark_seen");
+    await senderAction(user.id, "typing_on");
+  }
 
-  const decision = await decide({
-    username: user.username, comment: row?.comment_text, business: row?.business ?? null,
-    demosSent: row?.demos ?? [], replies: row?.replies ?? 0, lines, pending: fresh.map(describe),
-  });
-
-  const sentDemos = row?.demos ?? [];
-  const demo = decision.demo && !sentDemos.includes(decision.demo) ? decision.demo : null;
+  const decision = await decide({ ...ctxBase, mode: "responder", pending: fresh.map(m => describe(m)!) });
   // El número ya viene revisado: solo vale si la persona lo escribió (lib/igAi.ts)
   const phone = !row?.phone && phoneDigits(decision.phone) ? decision.phone : null;
-  let text = decision.reply;
-  if (text && demo) text += `\n\n👉 ${SITE_URL}/?demo=${demo}#demos`;
-  const nextState: DmState = phone ? "lead" : decision.next === "joshua" ? "joshua" : decision.next === "terminar" ? "cerrado" : "conversando";
+  const bubbles = decision.messages;
+  const nextState: DmState = phone ? "lead"
+    : decision.next === "joshua" ? "joshua"
+    : state === "lead" ? "lead" // ya es contacto: sigue siéndolo
+    : decision.next === "terminar" ? "cerrado" : "conversando";
 
-  if (opts.dry) return { user: name, action: `respondería (${decision.via}) → ${nextState}`, reply: text, decision };
+  if (opts.dry) return { user: handle, action: `respondería (${decision.via}${decision.model ? ` · ${decision.model}` : ""}) → ${nextState}`, messages: bubbles, decision };
 
-  const sent = text ? await sendDm(user.id, text, page) : null;
+  const sent = bubbles.length ? await sendBubbles(user.id, bubbles, page) : null;
+  if (!sent) await senderAction(user.id, "typing_off");
   const ok = !sent || sent.ok;
+  const out = sent?.sent.join("\n\n") ?? null;
   await save({
     ...(ok ? { state: nextState } : {}),
     ...(decision.business ? { business: decision.business } : {}),
+    ...(decision.summary ? { summary: decision.summary } : {}),
+    ...(decision.name ? { name: decision.name } : {}),
+    ...(phone ? { phone } : {}),
     lang: decision.lang, thread_id: c.id, username: user.username ?? null,
     last_in: freshText, last_in_at: newest.created_time,
-    ...(sent?.ok ? { last_out: text, last_out_at: new Date().toISOString(), add_reply: 1, ...(sent.mid ? { add_mid: sent.mid } : {}), ...(demo ? { add_demo: demo } : {}) } : {}),
-    ...(phone ? { phone } : {}),
-    add_log: { at: now, in: freshText, out: sent?.ok ? text : null, via: decision.via, ...(sent && !sent.ok ? { error: sent.error } : decision.error ? { error: decision.error.slice(0, 200) } : {}) },
+    ...(sent?.sent.length ? { last_out: out, last_out_at: new Date().toISOString(), add_reply: 1, add_mids: sent.mids } : {}),
+    add_log: {
+      at: now, in: freshText, out, outs: sent?.sent ?? [], via: decision.via, ...(decision.model ? { model: decision.model } : {}),
+      ...(sent?.error ? { error: sent.error } : decision.error ? { error: decision.error.slice(0, 200) } : {}),
+    },
     release: true,
   });
 
   if (!ok) {
-    await notify({ title: `No pude responderle a @${name}`, body: `Instagram dijo: ${sent?.error}. Respóndele tú desde Instagram.`, url: "/admin?tab=instagram", tag: `dm-${user.id}` }, { key: `dm-fail:${user.id}`, minutes: 60 }).catch(() => {});
-    return { user: name, action: `no se pudo enviar: ${sent?.error}` };
+    await tell(`No pude responderle a @${handle}`, `Instagram dijo: ${sent?.error}. Respóndele tú desde Instagram.`, `dm-fail:${user.id}`, 60);
+    return { user: handle, action: `no se pudo enviar: ${sent?.error}` };
   }
-  if (phone) await createLead(user, row, phone, decision.business ?? row?.business ?? null, decision.lang, [...lines, ...(text ? [{ from: "nosotros" as const, text }] : [])]);
-  else if (nextState === "joshua") {
-    await notify({ title: `@${name} te necesita en Instagram`, body: freshText.slice(0, 140), url: "/admin?tab=instagram", tag: `dm-${user.id}` }, { key: `dm:${user.id}`, minutes: 30 }).catch(() => {});
+  const who = decision.name ? `${decision.name} (@${handle})` : `@${handle}`;
+  if (phone) {
+    await createLead(user, row, { phone, business: decision.business ?? row?.business ?? null, lang: decision.lang, name: decision.name ?? row?.name ?? null, summary: decision.summary ?? row?.summary ?? null },
+      [...lines, ...(sent?.sent ?? []).map(text => ({ from: "nosotros" as const, text }))]);
+  } else if (nextState === "joshua") {
+    await tell(`${who} te necesita en Instagram`, `${freshText}${decision.summary ? ` — ${decision.summary}` : ""}`, `dm:${user.id}`);
+  } else if (state === "lead") {
+    await tell(`${who} te escribió por Instagram`, `${freshText} (ya te dio su WhatsApp: ${row?.phone})`, `dm:${user.id}`);
   }
-  const what = text ? "respondió" : nextState === "joshua" ? "te la pasó a ti sin responder" : "no hacía falta responder";
-  return { user: name, action: `${what} (${decision.via}) → ${nextState}`, reply: text };
+  const what = sent?.sent.length ? `respondió (${sent.sent.length} ${sent.sent.length === 1 ? "mensaje" : "mensajes"})` : nextState === "joshua" ? "te la pasó a ti sin responder" : "no hacía falta responder";
+  return { user: handle, action: `${what} (${decision.via}) → ${nextState}`, messages: sent?.sent ?? [] };
+}
+
+/** Si la persona dejó de responder: UN seguimiento después de unas horas, de día y dentro de las 24 h de Instagram. */
+async function followUp(
+  c: IgConvo, user: { id: string; username?: string }, row: DmThread | null, page: Page, opts: Opts,
+  msgs: IgMsg[], ctxBase: Omit<Parameters<typeof decide>[0], "pending" | "mode">, isBot: (m: IgMsg) => boolean,
+): Promise<DmReport | null> {
+  if (!row || row.state !== "conversando" || row.replies >= DM_RULES.maxReplies) return null;
+  const last = msgs[msgs.length - 1];
+  const lastTheirs = [...msgs].reverse().find(m => m.from?.id !== process.env.IG_USER_ID);
+  if (!last || !lastTheirs || last.from?.id !== process.env.IG_USER_ID || !isBot(last)) return null;
+  const now = Date.now();
+  const hour = 3_600_000;
+  if (now - time(last.created_time) < DM_RULES.followUpAfterHours * hour) return null;
+  if (now - time(lastTheirs.created_time) > DM_RULES.followUpWindowHours * hour) return null;
+  if (row.followup_at && time(row.followup_at) >= time(lastTheirs.created_time)) return null; // ya se le escribió desde la última vez
+  const h = rdHour();
+  if (h < DM_RULES.followUpFrom || h > DM_RULES.followUpUntil) return null;
+
+  const handle = user.username ?? user.id;
+  if (opts.dry) {
+    const d = await decide({ ...ctxBase, mode: "seguimiento", pending: [] });
+    return { user: handle, action: `le haría un seguimiento (${d.via})`, messages: d.messages.slice(0, 2), decision: d };
+  }
+  const claimed = await dbCall<boolean>("admin_ig_dm_followup_claim", { p_igsid: user.id }).then(r => r.ok && r.data === true);
+  if (!claimed) return null;
+  const decision = await decide({ ...ctxBase, mode: "seguimiento", pending: [] });
+  const bubbles = decision.via === "ia" ? decision.messages.slice(0, 2) : [];
+  if (bubbles.length) await senderAction(user.id, "typing_on");
+  const sent = bubbles.length ? await sendBubbles(user.id, bubbles, page) : null;
+  await dbCall("admin_ig_dm_save", {
+    p_igsid: user.id,
+    p: {
+      ...(sent?.sent.length ? { last_out: sent.sent.join("\n\n"), last_out_at: new Date().toISOString(), add_reply: 1, add_followup: 1, add_mids: sent.mids } : {}),
+      ...(decision.summary ? { summary: decision.summary } : {}),
+      add_log: { at: new Date().toISOString(), in: null, out: sent?.sent.join("\n\n") ?? null, outs: sent?.sent ?? [], via: "seguimiento", ...(sent?.error ? { error: sent.error } : {}) },
+      release: true,
+    },
+  });
+  return { user: handle, action: sent?.sent.length ? "le escribió un seguimiento" : "seguimiento sin enviar", messages: sent?.sent ?? [] };
 }
 
 /** Guarda el contacto en "Contactos" y te avisa al celular. */
-async function createLead(user: { id: string; username?: string }, row: DmThread | null, phone: string, business: string | null, lang: string, lines: ChatLine[]) {
-  const name = user.username ? `@${user.username}` : "Instagram";
-  const comment = row?.comment_text ? `Comentó: «${row.comment_text}»\n\n` : "";
+async function createLead(
+  user: { id: string; username?: string }, row: DmThread | null,
+  info: { phone: string; business: string | null; lang: string; name: string | null; summary: string | null },
+  lines: ChatLine[],
+) {
+  const handle = user.username ? `@${user.username}` : "Instagram";
+  const display = info.name ? `${info.name} (${handle})` : handle;
+  const parts = [
+    info.summary ? `Resumen: ${info.summary}` : null,
+    row?.comment_text ? `Comentó: «${row.comment_text}»` : null,
+    `Conversación por Instagram:\n${transcript(lines.filter(l => norm(l.text) !== norm(PRIVATE_MESSAGE)))}`,
+  ].filter(Boolean);
   await dbCall("admin_ig_dm_lead", {
-    p_igsid: user.id, p_name: name, p_phone: phone, p_business: business, p_lang: lang,
-    p_message: `${comment}Conversación por Instagram:\n${transcript(lines.filter(l => norm(l.text) !== norm(PRIVATE_MESSAGE)))}`,
+    p_igsid: user.id, p_name: display, p_phone: info.phone, p_business: info.business, p_lang: info.lang === "en" ? "en" : "es",
+    p_message: parts.join("\n\n"),
   });
   await notify({
     title: "Nuevo contacto por Instagram",
-    body: `${name}${business ? ` — ${business}` : ""}. WhatsApp: ${phone}`,
+    body: `${display}${info.summary ? `: ${info.summary}` : info.business ? ` — ${info.business}` : ""}. WhatsApp: ${info.phone}`.slice(0, 200),
     url: "/admin?tab=contactos",
     tag: "lead",
   }).catch(() => {});

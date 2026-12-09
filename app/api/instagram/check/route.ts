@@ -6,7 +6,8 @@
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&perms=1     → permisos que tiene el token
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&get=RUTA[&as=page] → consulta de solo lectura a la Graph API (diagnóstico)
  * GET /api/instagram/check?key=IG_VERIFY_TOKEN&dm=1[&late=1]  → qué respondería el bot de mensajes ahora (no envía nada)
- * GET /api/instagram/check?key=IG_VERIFY_TOKEN&ai=TEXTO        → qué respondería la IA si alguien escribe TEXTO (no envía nada)
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&ai=TEXTO[&model=…][&mode=seguimiento] → qué respondería la IA (no envía nada)
+ * GET /api/instagram/check?key=IG_VERIFY_TOKEN&credits=1        → saldo de AI Gateway (créditos y Token Pass)
  * Nunca devuelve tokens.
  */
 export const runtime = "nodejs";
@@ -41,18 +42,51 @@ export async function GET(req: Request) {
     return Response.json({ status: status.data, ...(await pollDms({ dry: true, late: params.get("late") === "1" })) });
   }
   const ai = params.get("ai");
-  if (ai) {
+  const compare = params.get("compare");
+  if (ai || compare) {
     const { decide } = await import("@/lib/igAi");
     const { PRIVATE_MESSAGE } = await import("@/lib/instagram");
-    const lines = [
-      { from: "nosotros" as const, text: PRIVATE_MESSAGE },
-      ...ai.split("|").map(t => ({ from: (t.startsWith(">") ? "nosotros" : "cliente") as "nosotros" | "cliente", text: t.replace(/^>/, "").trim() })),
+    // "|" separa mensajes; ">" al inicio marca un mensaje nuestro. mode=seguimiento para probar un seguimiento.
+    const run = async (script: string, model?: string, mode?: string) => {
+      const lines = [
+        { from: "nosotros" as const, text: PRIVATE_MESSAGE },
+        ...script.split("|").map(t => ({ from: (t.startsWith(">") ? "nosotros" : "cliente") as "nosotros" | "cliente", text: t.replace(/^>/, "").trim() })),
+      ];
+      const pending: string[] = [];
+      for (let i = lines.length - 1; i >= 0 && lines[i].from === "cliente"; i--) pending.unshift(lines[i].text);
+      const t0 = Date.now();
+      const d = await decide({
+        mode: mode === "seguimiento" ? "seguimiento" : "responder", model,
+        username: "prueba", comment: params.get("comment") ?? "info", phone: params.get("phone"),
+        replies: lines.filter(l => l.from === "nosotros").length - 1, lines, pending,
+      });
+      return { ms: Date.now() - t0, ...d };
+    };
+    if (ai) return Response.json(await run(ai, params.get("model") ?? undefined, params.get("mode") ?? undefined));
+    // Comparar modelos con conversaciones de prueba: &compare=modeloA,modeloB
+    const scripts: [string, string, string?][] = [
+      ["varios negocios", "Tengo varios negocios"],
+      ["saludo", "hola buenas noches, como estas?"],
+      ["peluquería", "tengo una peluquería|>¡Qué bueno! 💇‍♀️|>¿Y cómo manejan las citas ahora?|por whatsapp, pero a veces se me cruzan"],
+      ["precio", "cuanto cuesta una pagina web?"],
+      ["¿bot?", "eres un bot?"],
+      ["informal", "klk mi loco, tengo un colmao en villa mella"],
+      ["seguimiento", "tengo una barbería|>¡Brutal! 💈 ¿Cuántos barberos trabajan contigo?", "seguimiento"],
+      ["inglés", "Hi, I run a small bakery in Boston"],
     ];
-    const pending: string[] = [];
-    for (let i = lines.length - 1; i >= 0 && lines[i].from === "cliente"; i--) pending.unshift(lines[i].text);
-    const t0 = Date.now();
-    const decision = await decide({ username: "prueba", comment: params.get("comment") ?? "info", business: null, demosSent: [], replies: lines.filter(l => l.from === "nosotros").length - 1, lines, pending });
-    return Response.json({ ms: Date.now() - t0, oidc: !!req.headers.get("x-vercel-oidc-token"), decision });
+    const models = compare!.split(",").map(m => m.trim()).filter(Boolean).slice(0, 4);
+    const results = await Promise.all(models.flatMap(model => scripts.map(async ([name, script, mode]) => {
+      const d = await run(script, model, mode);
+      return { model, name, ms: d.ms, via: d.via, next: d.next, messages: d.messages, summary: d.summary, error: d.error?.slice(0, 120) };
+    })));
+    return Response.json(results);
+  }
+  // Saldo de AI Gateway (créditos normales y Token Pass)
+  if (params.get("credits") === "1") {
+    const token = process.env.AI_GATEWAY_API_KEY || req.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
+    if (!token) return Response.json({ error: "sin credenciales de AI Gateway" });
+    const r = await fetch("https://ai-gateway.vercel.sh/v1/credits", { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    return Response.json({ status: r?.status ?? null, credits: r ? await r.json().catch(() => null) : null });
   }
 
   const accounts = await call(host, "me/accounts?fields=id,name,access_token,instagram_business_account");
