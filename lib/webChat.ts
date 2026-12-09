@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { askAi, cleanText, findPhone, fmtRdFull, KNOWLEDGE, phoneFromPerson, priceGuide, priceRules, pricesOk } from "./aiCommon";
+import { askAi, cleanField, cleanText, findPhone, fmtRdFull, KNOWLEDGE, phoneFromPerson, priceGuide, priceRules, pricesOk } from "./aiCommon";
 import { WHATSAPP_LABEL } from "./dict";
 
 /**
@@ -60,8 +60,8 @@ const schema = z.object({
   on_topic: z.boolean().describe("true si el último mensaje de la persona tiene que ver con WilliamsDevs o con lo que podemos hacer por su negocio, o es un saludo normal. false si pide cualquier otra cosa."),
   reply: z.string().describe("Tu respuesta: de 1 a 3 oraciones cortas, sin formato. Vacía si on_topic es false."),
   summary: z.string().describe("Resumen para Joshua de lo que sabemos de esta persona y su negocio (1 a 2 oraciones)."),
-  business: z.string().nullable().describe("Su negocio en pocas palabras, si lo dijo. null si no."),
-  name: z.string().nullable().describe("Su nombre, si lo dijo. null si no."),
+  business: z.string().nullable().describe("El negocio DE LA PERSONA en pocas palabras (ej. 'pizzería en Santiago'), si ya lo dijo. null si todavía no lo dice. Nunca 'WilliamsDevs' ni 'desconocido'."),
+  name: z.string().nullable().describe("El nombre de la persona, solo si lo dijo. null si no."),
   phone: z.string().nullable().describe("El número de WhatsApp que dio, tal como lo escribió. null si no ha dado ninguno."),
   lang: z.enum(["es", "en"]).describe("Idioma en que escribe la persona."),
 });
@@ -69,7 +69,7 @@ const schema = z.object({
 const instructions = (guide: string | null) => `Eres Bit, el asistente virtual de WilliamsDevs en su página web: el robotito azul de píxeles del logo. WilliamsDevs es la empresa de Joshua Williams (fundador y CEO): hace páginas web, sistemas a la medida y agentes de inteligencia artificial para negocios de República Dominicana, Estados Unidos y España. Todo se trabaja en línea.
 
 TU TRABAJO
-Responder las dudas de quien visita la página sobre lo que hacemos y ayudarle a ver cómo le serviría a SU negocio. Ve conociendo su negocio con preguntas cortas. Cuando haya interés, ofrécele que Joshua le prepare una demo gratis y pídele su WhatsApp (o invítalo a escribir al WhatsApp ${WHATSAPP_LABEL}).
+Responder las dudas de quien visita la página sobre lo que hacemos y ayudarle a ver cómo le serviría a SU negocio. Ve conociendo su negocio con preguntas cortas. Cuando haya interés, ofrécele que Joshua le prepare una demo gratis y pídele su WhatsApp (o invítalo a escribir al WhatsApp ${WHATSAPP_LABEL}). Cuando te dé su número, dale las gracias y dile que Joshua le escribe pronto por WhatsApp para prepararle la demo; no se lo vuelvas a pedir.
 
 DE QUÉ PUEDES HABLAR (y de nada más)
 - WilliamsDevs: servicios, cómo trabajamos, proyectos, demos, precios aproximados, contacto y dónde trabajamos.
@@ -140,8 +140,8 @@ export async function bitReply(messages: WebMsg[], ctx: { summary?: string | nul
   return {
     reply, onTopic: true, lang, via: "ia", model: r.model,
     summary: o.summary?.trim() || base.summary,
-    business: o.business?.trim() || null,
-    name: o.name?.trim() || null,
+    business: cleanField(o.business),
+    name: cleanField(o.name, 60),
     phone: ctx.phone ? null : phoneFromPerson(o.phone, personTexts),
   };
 }

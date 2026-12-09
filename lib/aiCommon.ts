@@ -115,6 +115,13 @@ export function phoneFromPerson(phone: string | null | undefined, personTexts: s
 
 /* ---------- Texto ---------- */
 
+const EMPTY_RE = /^(desconocid[oa]s?|unknown|n\/?a|none|null|ninguno|ninguna|nada|no (lo )?(ha )?(dicho|dijo|especificad[oa]|mencionad[oa])|sin (datos|especificar|nombre)|no especificad[oa]|not (provided|specified|mentioned)|-+|\?+|williams ?devs)$/i;
+/** Un dato corto que dio la persona (negocio, nombre). "Desconocido", "N/A" o el nombre de la marca no cuentan. */
+export function cleanField(v: string | null | undefined, max = 80) {
+  const s = (v ?? "").replace(/\s+/g, " ").trim().replace(/^["'«“]+|["'»”.]+$/g, "").trim();
+  return !s || EMPTY_RE.test(s) ? null : s.slice(0, max);
+}
+
 const URL_RE = /\b(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:vercel\.app|com|net|org|do)\b\S*/gi;
 
 /** Quita enlaces y formato. Si al quitar un enlace quedan dos o tres palabras sueltas, devuelve "". */

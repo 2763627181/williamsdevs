@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { askAi, cleanText, findPhone, fmtRdFull, fmtRdShort, KNOWLEDGE, phoneFromPerson, priceGuide, priceRules, pricesOk } from "./aiCommon";
+import { askAi, cleanField, cleanText, findPhone, fmtRdFull, fmtRdShort, KNOWLEDGE, phoneFromPerson, priceGuide, priceRules, pricesOk } from "./aiCommon";
 import { WHATSAPP_LABEL } from "./dict";
 import { PRIVATE_MESSAGE } from "./instagram";
 
@@ -159,7 +159,7 @@ function review(d: Decision, ctx: DmContext, guide: string | null): Decision {
   if (messages.some(m => !pricesOk(m, guide))) messages = PRICE_REPLY[d.lang];
   messages = messages.map(m => (m.length > 500 ? m.slice(0, 500).replace(/[^.!?\n]*$/, "").trim() || m.slice(0, 500) : m));
   const phone = phoneFromPerson(d.phone, ctx.lines.filter(l => l.from === "cliente").map(l => l.text));
-  return { ...d, messages, phone, summary: d.summary?.trim() || null, name: d.name?.trim() || null, business: d.business?.trim() || null };
+  return { ...d, messages, phone, summary: d.summary?.trim() || null, name: cleanField(d.name, 60), business: cleanField(d.business) };
 }
 
 /* ---------- Respuesta con IA ---------- */
