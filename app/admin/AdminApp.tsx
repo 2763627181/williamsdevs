@@ -248,14 +248,14 @@ export default function AdminApp({ leads, replies, bot, account, threads, dmBot,
       {tab === "enlaces" && (
         <section className="grid gap-4 sm:grid-cols-2">
           {[
-            ["Web pública", "williamsdevs.vercel.app", "https://williamsdevs.vercel.app"],
+            ["Web pública", "williamsdevs.app", "https://williamsdevs.app"],
             ["Vercel", "Publicaciones, variables y registros", "https://vercel.com/joshuasteven486-6512s-projects/williamsdevs"],
             ["Supabase", "Base de datos (joshuasteven487@gmail.com)", "https://supabase.com/dashboard/project/wxinplrgvrcyilhwgiys"],
             ["GitHub", "Código de la web", "https://github.com/2763627181/williamsdevs"],
             ["App de Meta", "WilliamsDevs Bot", "https://developers.facebook.com/apps/1488300286717916/"],
             ["Instagram", "@williamsdevs_", "https://instagram.com/williamsdevs_"],
             ["Business Suite", "Mensajes y publicaciones", "https://business.facebook.com/"],
-            ["Política de privacidad", "/privacidad", "https://williamsdevs.vercel.app/privacidad"],
+            ["Política de privacidad", "/privacidad", "https://williamsdevs.app/privacidad"],
           ].map(([t, d, h]) => (
             <a key={h} href={h} target="_blank" rel="noopener" className="group flex items-center justify-between gap-4 rounded-[22px] border border-line bg-white p-5 transition hover:border-ink">
               <span className="min-w-0"><span className="block font-display text-xl font-bold">{t}</span><span className="block truncate text-sm text-ink-soft">{d}</span></span>

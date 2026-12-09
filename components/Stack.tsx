@@ -31,7 +31,7 @@ export default function Stack() {
         <div ref={ref} className="mt-12 rounded-[22px] bg-ink p-5 text-white sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-display text-xl font-bold">{t.stack.deploy[phase]}</span>
-            <span className="text-sm text-sky-200">williamsdevs.vercel.app</span>
+            <span className="text-sm text-sky-200">williamsdevs.app</span>
           </div>
           <div className="mt-4 grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1" aria-hidden="true">
             {Array.from({ length: 24 }).map((_, i) => (

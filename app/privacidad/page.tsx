@@ -4,6 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Política de privacidad — WilliamsDevs",
   description: "Cómo WilliamsDevs usa y protege la información de quienes nos escriben.",
+  alternates: { canonical: "/privacidad" },
 };
 
 const UPDATED = "7 de diciembre de 2026";

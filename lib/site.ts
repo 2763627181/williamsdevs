@@ -1,5 +1,5 @@
-/** Datos generales del sitio. Cuando se conecte el dominio propio, se cambia SITE_URL aquí. */
-export const SITE_URL = "https://williamsdevs.vercel.app";
+/** Datos generales del sitio. Dominio propio desde el 2026-12-09 (comprado en Vercel). */
+export const SITE_URL = "https://williamsdevs.app";
 
 /**
  * Imagen de la vista previa del link (WhatsApp, Instagram, Facebook), 1200×630.
