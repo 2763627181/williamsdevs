@@ -22,7 +22,7 @@ export default function Footer() {
             </div>
             <div className="flex items-end gap-4">
               <div className="text-left md:text-right">
-                <div className="font-display text-2xl font-bold sm:text-3xl">Joshua Steven Williams</div>
+                <a href="/joshua-steven-williams" className="block font-display text-2xl font-bold underline-offset-4 hover:underline sm:text-3xl">Joshua Steven Williams</a>
                 <div className="text-bit">{t.footer.role}, WilliamsDevs</div>
               </div>
               <div className="hidden sm:block"><Bit size={90} /></div>
