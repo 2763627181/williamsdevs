@@ -161,10 +161,17 @@ export async function pollDms(opts: Opts = {}): Promise<{ ok: boolean; off?: boo
   for (const [convos, msgs] of [[25, 20], [12, 12], [6, 8], [3, 6]]) {
     const fields = `id,updated_time,participants,messages.limit(${msgs}){id,created_time,from,message,attachments,shares,story,is_unsupported}`;
     r = await graph(`${page.id}/conversations?platform=instagram&fields=${fields}&limit=${convos}`, undefined, page.token);
-    if (r.ok || !/reduce the amount of data/i.test(String(r.body?.error?.message ?? ""))) break;
+    // También se pide menos si Instagram no contestó a tiempo (body vacío = se agotó la espera de 15 s)
+    if (r.ok || (r.body && !/reduce the amount of data/i.test(String(r.body?.error?.message ?? "")))) break;
+    if (Date.now() > deadline - 20_000) break;
   }
   if (!r.ok) {
     pageCache = null;
+    // Una sola vez sin respuesta suele ser Instagram lento: se anota y se reintenta en el próximo minuto sin avisar al celular
+    if (!r.body) {
+      if (!opts.dry) await dbCall("admin_dm_ran", { p_error: "Instagram tardó en responder; se reintenta en el próximo minuto" });
+      return { ok: false, error: "Instagram tardó en responder", done };
+    }
     return fail(`Instagram no dejó leer los mensajes: ${String(r.body?.error?.message ?? "sin respuesta")}`);
   }
 
