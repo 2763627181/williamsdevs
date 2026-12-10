@@ -2,6 +2,7 @@ import { z } from "zod";
 import { askAi, cleanField, cleanText, findPhone, fmtRdFull, fmtRdShort, KNOWLEDGE, phoneFromPerson, priceGuide, priceRules, pricesOk } from "./aiCommon";
 import { WHATSAPP_LABEL } from "./dict";
 import { PRIVATE_MESSAGE } from "./instagram";
+import { SITE_URL } from "./site";
 
 export { findPhone, phoneDigits, rdHour } from "./aiCommon";
 
@@ -11,6 +12,32 @@ export { findPhone, phoneDigits, rdHour } from "./aiCommon";
  * la persona, entiende qué necesita y le pide el WhatsApp para que Joshua le prepare una demo personalizada.
  * Si la IA falla, responde con reglas simples (fallbackDecision).
  */
+
+/* ---------- Demos que el bot puede mandar (williamsdevs.app/demo/<slug>) ---------- */
+
+export const DM_DEMOS = {
+  barberia: "barbería: citas en línea por barbero, recordatorio por WhatsApp, tarjeta de fidelidad",
+  salon: "salón de belleza, uñas, spa, estética, pestañas, cejas, consultorios y clínicas: citas por servicio y estilista, depósito",
+  prestamos: "préstamos, financieras, prestamistas, cooperativas, cobros: ruta del cobrador, cuotas, mora, recibos por WhatsApp",
+  facturacion: "facturación electrónica e-CF (comprobantes fiscales, ITBIS, reportes 606/607) para cualquier negocio que factura",
+  ferreteria: "ferretería, materiales de construcción",
+  "tienda-de-ropa": "tienda de ropa, boutique, zapatería, accesorios",
+  colmado: "colmado, minimarket, bodega, licorería",
+  supermercado: "supermercado, minisúper, carnicería, frutería",
+  farmacia: "farmacia",
+  perfumeria: "perfumería, cosméticos, productos de belleza",
+  repuestos: "tienda de repuestos, piezas de vehículos o motores",
+  distribuidora: "distribuidora, venta al por mayor, suplidores con rutas",
+  "tienda-de-celulares": "tienda de celulares, electrónica, accesorios, reparación de celulares",
+  "taller-mecanico": "taller mecánico, desabolladura, car wash, servicio a vehículos por cita",
+  gimnasio: "gimnasio, crossfit, academia de baile o clases por horario",
+  "rent-a-car": "rent a car, alquiler de vehículos, alquiler de equipos",
+} as const;
+export type DmDemo = keyof typeof DM_DEMOS;
+const DEMO_SLUGS = Object.keys(DM_DEMOS) as [DmDemo, ...DmDemo[]];
+export const demoUrl = (slug: DmDemo) => `${SITE_URL}/demo/${slug}`;
+/** Si ya se le mandó una demo en esta conversación. */
+export const demoSent = (lines: ChatLine[]) => lines.some(l => l.from === "nosotros" && /\/demo\//.test(l.text));
 
 export type ChatLine = { from: "cliente" | "nosotros"; text: string; at?: string };
 
@@ -46,6 +73,8 @@ export type Decision = {
   phone: string | null;
   next: "seguir" | "joshua" | "terminar";
   lang: "es" | "en";
+  /** Demo que se le manda (el enlace va como burbuja aparte). */
+  demo?: DmDemo | null;
   via: "ia" | "reglas";
   model?: string;
   error?: string;
@@ -59,6 +88,7 @@ const schema = z.object({
   phone: z.string().nullable().describe("El número de WhatsApp que dio, tal como lo escribió. null si no ha dado ninguno."),
   next: z.enum(["seguir", "joshua", "terminar"]).describe("seguir: esperas su respuesta. joshua: Joshua debe seguir personalmente. terminar: ya no hace falta responder más."),
   lang: z.enum(["es", "en"]).describe("Idioma en que escribe la persona."),
+  demo: z.enum(DEMO_SLUGS).nullable().describe("La demo que le mandas en este turno (el enlace lo agrega el sistema como un mensaje aparte). null si no toca mandarla."),
 });
 
 const instructions = (guide: string | null) => `Eres quien atiende los mensajes de Instagram de WilliamsDevs (@williamsdevs_), la empresa de Joshua Williams (fundador y CEO). WilliamsDevs hace páginas web, sistemas a la medida y agentes de inteligencia artificial para negocios de República Dominicana, Estados Unidos y España. Todo se trabaja en línea.
@@ -82,8 +112,8 @@ CÓMO SE SIENTE UNA CONVERSACIÓN HUMANA
 EL ORDEN NATURAL (síguelo según lo que la persona vaya diciendo, sin forzarlo)
 1. Conocer el negocio: qué es, a qué se dedica, dónde. Si tiene varios negocios, pregúntale cuáles son y cuál le interesa más.
 2. Entender qué necesita: cómo lo maneja hoy (cuaderno, Excel, WhatsApp…), qué le quita tiempo o dinero, o qué quiere lograr (más clientes, citas, controlar ventas, cobrar a tiempo, tener página web…).
-3. Contarle en una o dos oraciones, con ejemplos de SU negocio, cómo lo ayudaríamos.
-4. Pedirle el WhatsApp para que Joshua le prepare la demo personalizada. Pídelo cuando ya haya interés (normalmente después de 1 o 2 preguntas sobre su negocio), o enseguida si pregunta el precio, quiere ver algo o pide que lo contacten.
+3. Contarle en una o dos oraciones, con ejemplos de SU negocio, cómo lo ayudaríamos, y mandarle la demo que más se parezca a su negocio (campo demo) para que vea y pruebe cómo funciona.
+4. Pedirle el WhatsApp para que Joshua le prepare la demo personalizada, con el nombre y los datos de SU negocio. Pídelo cuando ya haya interés (normalmente después de 1 o 2 preguntas sobre su negocio), o enseguida si pregunta el precio, quiere ver algo o pide que lo contacten.
 5. Cuando lo da: agradece y confírmale que Joshua le escribe por WhatsApp (si es de noche, que le escribe mañana temprano).
 
 ${KNOWLEDGE}
@@ -91,7 +121,17 @@ ${KNOWLEDGE}
 ${priceRules(guide)}
 
 REGLAS
-- No mandes enlaces ni demos de la página web.
+DEMOS
+Tenemos demos que la persona abre en su celular y prueba como si fuera su cliente y como dueño. Cuáles hay (campo demo → para qué negocios):
+${Object.entries(DM_DEMOS).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
+- Mándala UNA sola vez por conversación, cuando ya sepas qué negocio tiene (normalmente en el paso 3). Si ya se la mandaste, demo es null.
+- Elige la más parecida a su negocio. Si ninguna se parece (ej. restaurante, escuela, iglesia, servicios profesionales), elige facturacion solo si factura o vende; si no, null.
+- Tú NO escribes el enlace: pon el campo demo y en tu mensaje dile algo natural como "Mira, aquí puedes probar cómo funciona para una barbería 👇". El enlace sale justo después de esa burbuja.
+- Aclara que es un ejemplo y que la de su negocio Joshua la prepara con su nombre y sus datos; ahí le pides el WhatsApp.
+- Si la persona escribe en inglés, avísale que la demo está en español.
+
+REGLAS
+- No escribas enlaces en tus mensajes (el de la demo lo pone el sistema).
 - Eres un asistente virtual del equipo. No digas que eres Joshua ni que eres una persona. Si te preguntan en serio si eres un bot o una persona, dilo con naturalidad (eres el asistente virtual de WilliamsDevs, justo como los que hacemos para otros negocios) y ofrece que Joshua le escriba personalmente. Si no te lo preguntan, no hace falta mencionarlo.
 - Si no quiere dar su número, no insistas: ofrécele escribir directo al WhatsApp de WilliamsDevs (${WHATSAPP_LABEL}) o seguir por aquí.
 - Si pide hablar con una persona, quiere una llamada, tiene una queja, ya es cliente o pregunta algo que no sabes: dile que Joshua le escribe personalmente muy pronto (next "joshua"). Si todavía no tienes su WhatsApp, pídeselo en ese mismo mensaje.
@@ -118,7 +158,7 @@ CAMPOS
 
 EJEMPLOS DEL TONO (no los copies tal cual)
 Persona: "Tengo una peluquería" → ["¡Qué bueno! 💇‍♀️", "¿Y cómo manejan las citas ahora? ¿Por WhatsApp, por llamada o llegan sin cita?"]
-Persona: "por whatsapp pero se me olvidan y se me cruzan" → ["Eso pasa muchísimo 😅", "Con un sistema de citas tus clientes reservan solos, a cada uno le llega su recordatorio y tú ves la agenda de todo el personal en el celular.", "¿Quieres que Joshua te prepare una demo de cómo quedaría para tu peluquería? Dime a qué WhatsApp te escribe."]
+Persona: "por whatsapp pero se me olvidan y se me cruzan" → messages ["Eso pasa muchísimo 😅 Con un sistema de citas tus clientes reservan solos y a cada uno le llega su recordatorio.", "Mira, aquí puedes probar cómo funciona en un salón 👇", "Esa es de ejemplo. ¿Quieres que Joshua te prepare una con el nombre y los servicios de tu peluquería? Dime a qué WhatsApp te escribe."], demo "salon"
 Persona: "Tengo varios negocios" → ["¡Brutal! 🙌 ¿De qué son? Así te digo qué podríamos hacer para cada uno."]
 Persona: "Hola, cómo estás?" → ["¡Hola! Todo bien por aquí, gracias 😊 ¿Y tú?", "Cuéntame, ¿qué tipo de negocio tienes?"]`;
 
@@ -136,6 +176,7 @@ function prompt(ctx: DmContext) {
     ctx.comment ? `Comentó en la publicación: «${ctx.comment}»` : null,
     `Lo que sabemos: ${ctx.summary ?? ctx.business ?? "todavía nada"}`,
     `Ya dio su WhatsApp: ${ctx.phone ? `sí (${ctx.phone})` : "no"}`,
+    `Ya le mandaste una demo: ${demoSent(ctx.lines) ? "sí (demo debe ser null)" : "no"}`,
     `Respuestas tuyas hasta ahora: ${ctx.replies}`,
     "",
     "Conversación, de la más vieja a la más nueva (hora de RD):",
@@ -159,7 +200,16 @@ function review(d: Decision, ctx: DmContext, guide: string | null): Decision {
   if (messages.some(m => !pricesOk(m, guide))) messages = PRICE_REPLY[d.lang];
   messages = messages.map(m => (m.length > 500 ? m.slice(0, 500).replace(/[^.!?\n]*$/, "").trim() || m.slice(0, 500) : m));
   const phone = phoneFromPerson(d.phone, ctx.lines.filter(l => l.from === "cliente").map(l => l.text));
-  return { ...d, messages, phone, summary: d.summary?.trim() || null, name: cleanField(d.name, 60), business: cleanField(d.business) };
+  messages = withDemo(messages, d.demo, ctx);
+  return { ...d, demo: messages.some(m => m.includes("/demo/")) ? d.demo : null, messages, phone, summary: d.summary?.trim() || null, name: cleanField(d.name, 60), business: cleanField(d.business) };
+}
+
+/** Pone el enlace de la demo como burbuja propia: después de la que la presenta (👇 / "aquí"), o antes de la última. */
+function withDemo(messages: string[], demo: DmDemo | null | undefined, ctx: DmContext) {
+  if (!demo || !(demo in DM_DEMOS) || !messages.length || demoSent(ctx.lines)) return messages;
+  const intro = messages.findIndex(m => /👇|aqu[ií] (puedes|la|lo|te)|here/i.test(m));
+  const at = intro >= 0 ? intro + 1 : messages.length > 1 ? messages.length - 1 : messages.length;
+  return [...messages.slice(0, at), demoUrl(demo), ...messages.slice(at)];
 }
 
 /* ---------- Respuesta con IA ---------- */
@@ -179,6 +229,16 @@ const KEYWORDS: [Kind, RegExp][] = [
   ["prestamos", /pr[eé]stamo|prestamista|financiera|cooperativa|cobros|loan/i],
   ["ventas", /tienda|colmado|restaurant|comida|pizzer|panader|reposter|cafeter|\bbar\b|licorer|ferreter|farmacia|boutique|ropa|zapat|celulares|repuesto|supermercado|minimarket|dealer|ventas|vendo|factura|inventario|store|shop/i],
 ];
+/** Demo para las reglas sin IA, según palabras del negocio. */
+const DEMO_WORDS: [DmDemo, RegExp][] = [
+  ["barberia", /barber/i], ["prestamos", /pr[eé]stamo|prestamista|financiera|cooperativa|cobros|loan/i],
+  ["ferreteria", /ferreter/i], ["tienda-de-ropa", /ropa|boutique|zapat/i], ["colmado", /colmado|minimarket|licorer/i],
+  ["supermercado", /supermercado/i], ["farmacia", /farmacia/i], ["perfumeria", /perfum/i], ["repuestos", /repuesto/i],
+  ["tienda-de-celulares", /celular/i], ["salon", /sal[oó]n|belleza|u[ñn]as|nails|spa\b|est[eé]tica|peluquer|estilista|pesta[ñn]as|cejas|cl[ií]nica|consultorio/i],
+];
+function demoFor(text: string, kind: Kind): DmDemo | null {
+  return DEMO_WORDS.find(([, re]) => re.test(text))?.[0] ?? (kind === "ventas" ? "facturacion" : kind === "citas" ? "salon" : null);
+}
 const PITCH: Record<Kind | "otro", { es: string; en: string }> = {
   citas: { es: "Para negocios como el tuyo hacemos sistemas de citas en línea, con recordatorios automáticos por WhatsApp.", en: "For businesses like yours we build online booking systems with automatic WhatsApp reminders." },
   prestamos: { es: "Para préstamos hacemos sistemas que calculan cuotas e intereses solos y te avisan de los atrasos.", en: "For lending we build systems that calculate payments and interest for you and flag late payments." },
@@ -211,7 +271,11 @@ export function fallbackDecision(ctx: DmContext): Decision {
 
   const kind = KEYWORDS.find(([, re]) => re.test(text))?.[0] ?? null;
   if (kind && !ctx.business) {
-    return { ...base, business: text.slice(0, 80), messages: [en ? "Great! 🙌" : "¡Qué bueno! 🙌", PITCH[kind][lang], askWa] };
+    const demo = demoSent(ctx.lines) ? null : demoFor(text, kind);
+    const msgs = demo
+      ? [`${en ? "Great! 🙌" : "¡Qué bueno! 🙌"} ${PITCH[kind][lang]}`, en ? "Here you can try how it works (demo in Spanish) 👇" : "Mira, aquí puedes probar cómo funciona 👇", demoUrl(demo), askWa]
+      : [en ? "Great! 🙌" : "¡Qué bueno! 🙌", PITCH[kind][lang], askWa];
+    return { ...base, business: text.slice(0, 80), demo, messages: msgs };
   }
   if (PRICE_ASK_RE.test(text)) return { ...base, messages: PRICE_REPLY[lang] };
 
