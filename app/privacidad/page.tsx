@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacidad" },
 };
 
-const UPDATED = "9 de diciembre de 2026";
+const UPDATED = "10 de diciembre de 2026";
 
 export default function Privacidad() {
   return (
@@ -26,7 +26,7 @@ export default function Privacidad() {
           <p>Cuando nos escribes por el formulario de esta web guardamos los datos que tú pones: nombre, teléfono, correo, nombre del negocio y mensaje.</p>
           <p className="mt-3">Cuando comentas en nuestras publicaciones de Instagram o nos escribes por mensaje directo, recibimos tu nombre de usuario, tu identificador público de Instagram y el texto del comentario o mensaje.</p>
           <p className="mt-3">Cuando hablas con Bit, el asistente virtual de esta web, guardamos la conversación y lo que nos cuentes en ella, como tu negocio o tu número de WhatsApp si nos lo das. Para evitar abusos también guardamos un código cifrado de tu conexión, no tu dirección IP.</p>
-          <p className="mt-3">También contamos las visitas a esta web de forma anónima: cuántas personas entran, desde qué país y tipo de dispositivo, y qué botones tocan. Para eso usamos Vercel Web Analytics, que no usa cookies ni nos dice quién eres.</p>
+          <p className="mt-3">También contamos las visitas a esta web de forma anónima: cuántas personas entran, desde qué país y tipo de dispositivo, y qué botones tocan. Para eso usamos Vercel Web Analytics, que no usa cookies ni nos dice quién eres, y Google Analytics, que usa cookies de Google para medir las visitas y saber si llegaste por uno de nuestros anuncios. Puedes bloquear esas cookies desde tu navegador o con el complemento de inhabilitación de Google Analytics.</p>
         </section>
         <section>
           <h2>Para qué la usamos</h2>
