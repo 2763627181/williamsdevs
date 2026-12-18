@@ -8,7 +8,7 @@ import { Icon, SectionHead } from "./ui";
  * Para agregar uno: sumarlo a urls.txt en la rama media, esperar las capturas, actualizar CDN y esta lista,
  * y su texto en lib/dict.ts (projects.items, mismo orden).
  */
-const CDN = "https://cdn.jsdelivr.net/gh/2763627181/williamsdevs@d4d96d7125f8befe429fb74792ea4a72d8ce0ef8/proyectos";
+const CDN = "https://cdn.jsdelivr.net/gh/2763627181/williamsdevs@f57100ad7021c90b89bed44c0dd220edc6c65634/proyectos";
 
 const PROJECTS = [
   { slug: "glow-beauty-center", name: "Glow Beauty Center", url: "https://glow-beauty-center.vercel.app" },
@@ -16,6 +16,7 @@ const PROJECTS = [
   { slug: "quick-mow", name: "Quick Mow LLC", url: "https://quick-mow-llc.vercel.app" },
   { slug: "don-moya-carnes", name: "Don Moya Carnes & Más", url: "https://don-moya-carnes.vercel.app" },
   { slug: "paradise-homes-rd", name: "Paradise Homes RD", url: "https://paradise-homes-rd-web.vercel.app" },
+  { slug: "prestamos-basic", name: "Préstamos Basic", url: "https://prestamos-basic.williamsdevs.app" },
 ];
 
 export default function Projects() {
