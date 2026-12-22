@@ -100,6 +100,20 @@ export type Theme = {
 
 const WA_GREEN = "#1f7a4d";
 
+/** Botón para pasar toda la demo a inglés o a español (se recuerda en el navegador). */
+export function LangSwitch() {
+  const { lang, setLang } = useI18n();
+  const next = lang === "en" ? "es" : "en";
+  return (
+    <button type="button" onClick={() => setLang(next)} aria-label={next === "en" ? "Translate this demo to English" : "Traducir esta demo al español"}
+      title={next === "en" ? "Translate to English" : "Traducir al español"}
+      className="flex flex-none items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800 transition hover:border-slate-500">
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" /></svg>
+      <span className="hidden sm:inline">{next === "en" ? "English" : "Español"}</span><span className="sm:hidden">{next === "en" ? "EN" : "ES"}</span>
+    </button>
+  );
+}
+
 export function DemoShell({ id, t, theme, view, setView, stage, alert, client, owner, ctaTop }: {
   id: string; t: ShellText; theme: Theme;
   view: "client" | "owner"; setView: (v: "client" | "owner") => void; stage: React.RefObject<HTMLDivElement | null>;
@@ -115,9 +129,12 @@ export function DemoShell({ id, t, theme, view, setView, stage, alert, client, o
             <span className="font-display text-lg font-bold text-brand">&lt;WD/&gt;</span>
             <span className="truncate text-sm font-semibold" style={{ color: theme.soft }}>{t.bar}</span>
           </Link>
-          <a href={wa} target="_blank" rel="noopener" className="flex-none rounded-xl px-3.5 py-2 text-sm font-bold text-white transition hover:brightness-110" style={{ background: WA_GREEN }}>
-            <span className="hidden sm:inline">{t.want}</span><span className="sm:hidden">{t.wantShort}</span>
-          </a>
+          <div className="flex flex-none items-center gap-2">
+            <LangSwitch />
+            <a href={wa} target="_blank" rel="noopener" className="flex-none rounded-xl px-3.5 py-2 text-sm font-bold text-white transition hover:brightness-110" style={{ background: WA_GREEN }}>
+              <span className="hidden sm:inline">{t.want}</span><span className="sm:hidden">{t.wantShort}</span>
+            </a>
+          </div>
         </div>
       </header>
 

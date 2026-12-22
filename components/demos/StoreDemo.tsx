@@ -69,7 +69,7 @@ export default function StoreDemo({ cfg }: { cfg: StoreCfg }) {
   const reset = () => { setQty({}); setStep(0); setName(""); setPhone(""); setRecipe(false); };
   const money = (n: number) => fmtMoney(l, l === "en" ? Math.round(n / 50) : n);
   const dark = isDark(C.bg);
-  const needsRecipe = cfg.note && lines.some(x => x.tag === "Con receta");
+  const needsRecipe = cfg.note && lines.some(x => x.tag === "Con receta" || x.tag === "Prescription");
 
   const client = (
     <div className={`flex h-full flex-col ${C.body}`} style={{ background: dark ? C.bg : "#fff", color: C.ink }}>
